@@ -1,0 +1,508 @@
+import {
+  ListingCategory,
+  ListingStatus,
+  PrismaClient,
+  SaleType,
+} from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+type SeedListing = {
+  title: string;
+  description: string;
+  price: number;
+  saleType: SaleType;
+  category: ListingCategory;
+  propertyType: string;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  parking: number | null;
+  erfSize: number | null;
+  floorSize: number | null;
+  addressText: string;
+  lat: number | null;
+  lng: number | null;
+  images: string[];
+  featured?: boolean;
+  publishedAt?: Date | null;
+  status: ListingStatus;
+  locationKey: string;
+  agentKey: string;
+};
+
+async function main() {
+  await prisma.lead.deleteMany();
+  await prisma.listing.deleteMany();
+  await prisma.development.deleteMany();
+  await prisma.agent.deleteMany();
+  await prisma.location.deleteMany();
+
+  const locations = await Promise.all([
+    prisma.location.create({
+      data: {
+        province: "Limpopo",
+        district: "Vhembe",
+        town: "Thohoyandou",
+        area: "Sibasa",
+      },
+    }),
+    prisma.location.create({
+      data: {
+        province: "Limpopo",
+        district: "Vhembe",
+        town: "Thohoyandou",
+        area: "Maniini",
+      },
+    }),
+    prisma.location.create({
+      data: {
+        province: "Limpopo",
+        district: "Vhembe",
+        town: "Louis Trichardt (Makhado)",
+        area: "Newtown",
+      },
+    }),
+    prisma.location.create({
+      data: {
+        province: "Limpopo",
+        district: "Vhembe",
+        town: "Louis Trichardt (Makhado)",
+        area: "Songozwi",
+      },
+    }),
+    prisma.location.create({
+      data: {
+        province: "Limpopo",
+        district: "Vhembe",
+        town: "Musina",
+        area: "Nancefield",
+      },
+    }),
+    prisma.location.create({
+      data: {
+        province: "Limpopo",
+        district: "Vhembe",
+        town: "Malamulele",
+        area: "Section E",
+      },
+    }),
+  ]);
+
+  const agents = await Promise.all([
+    prisma.agent.create({
+      data: {
+        name: "Lufuno Nemagwede",
+        phone: "+27 82 456 1111",
+        email: "lufuno@vprop.co.za",
+        agencyName: "Vhembe Prime Realty",
+        avatarUrl: "https://picsum.photos/seed/v-agent-1/200/200",
+      },
+    }),
+    prisma.agent.create({
+      data: {
+        name: "Mpho Sigwavhulimu",
+        phone: "+27 83 555 2222",
+        email: "mpho@vprop.co.za",
+        agencyName: "Limpopo Nest Properties",
+        avatarUrl: "https://picsum.photos/seed/v-agent-2/200/200",
+      },
+    }),
+    prisma.agent.create({
+      data: {
+        name: "Tshifhiwa Mulaudzi",
+        phone: "+27 84 999 3333",
+        email: "tshifhiwa@vprop.co.za",
+        agencyName: "North Gate Commercial",
+        avatarUrl: "https://picsum.photos/seed/v-agent-3/200/200",
+      },
+    }),
+  ]);
+
+  const locationByKey = Object.fromEntries(
+    locations.map((location) => [
+      `${location.town}|${location.area}`,
+      location,
+    ]),
+  );
+
+  const agentByKey = Object.fromEntries(
+    agents.map((agent) => [agent.email.split("@")[0], agent]),
+  );
+
+  const listings: SeedListing[] = [
+    {
+      title: "Family Home with Garden in Sibasa",
+      description:
+        "A spacious three-bedroom home near schools and shopping in Sibasa.",
+      price: 1380000,
+      saleType: SaleType.FOR_SALE,
+      category: ListingCategory.RESIDENTIAL,
+      propertyType: "House",
+      bedrooms: 3,
+      bathrooms: 2,
+      parking: 2,
+      erfSize: 620,
+      floorSize: 210,
+      addressText: "17 Mphaphuli Street, Sibasa",
+      lat: -22.949,
+      lng: 30.484,
+      images: [
+        "https://picsum.photos/seed/vprop-1/1200/800",
+        "https://picsum.photos/seed/vprop-1b/1200/800",
+      ],
+      featured: true,
+      publishedAt: new Date("2026-01-20T09:00:00Z"),
+      status: ListingStatus.ACTIVE,
+      locationKey: "Thohoyandou|Sibasa",
+      agentKey: "lufuno",
+    },
+    {
+      title: "Modern Flat Close to University",
+      description:
+        "Two-bedroom apartment with secure parking and open-plan kitchen.",
+      price: 820000,
+      saleType: SaleType.FOR_SALE,
+      category: ListingCategory.RESIDENTIAL,
+      propertyType: "Apartment/Flat",
+      bedrooms: 2,
+      bathrooms: 1,
+      parking: 1,
+      erfSize: null,
+      floorSize: 74,
+      addressText: "5 Maniini Heights, Thohoyandou",
+      lat: -22.965,
+      lng: 30.451,
+      images: [
+        "https://picsum.photos/seed/vprop-2/1200/800",
+        "https://picsum.photos/seed/vprop-2b/1200/800",
+        "https://picsum.photos/seed/vprop-2c/1200/800",
+      ],
+      featured: true,
+      publishedAt: new Date("2026-01-25T09:00:00Z"),
+      status: ListingStatus.ACTIVE,
+      locationKey: "Thohoyandou|Maniini",
+      agentKey: "mpho",
+    },
+    {
+      title: "Vacant Land in Songozwi Extension",
+      description:
+        "Well-positioned stand suitable for a family home or small investment build.",
+      price: 295000,
+      saleType: SaleType.FOR_SALE,
+      category: ListingCategory.LAND,
+      propertyType: "Vacant Land/Plot",
+      bedrooms: null,
+      bathrooms: null,
+      parking: null,
+      erfSize: 850,
+      floorSize: null,
+      addressText: "Plot 114 Songozwi Extension",
+      lat: -23.046,
+      lng: 29.903,
+      images: [
+        "https://picsum.photos/seed/vprop-3/1200/800",
+        "https://picsum.photos/seed/vprop-3b/1200/800",
+        "https://picsum.photos/seed/vprop-3c/1200/800",
+      ],
+      status: ListingStatus.ACTIVE,
+      locationKey: "Louis Trichardt (Makhado)|Songozwi",
+      agentKey: "lufuno",
+    },
+    {
+      title: "Operating Citrus Farm near Musina",
+      description:
+        "Income-generating farm with irrigation rights and worker accommodation.",
+      price: 5400000,
+      saleType: SaleType.FOR_SALE,
+      category: ListingCategory.FARM,
+      propertyType: "Farm",
+      bedrooms: 4,
+      bathrooms: 3,
+      parking: 4,
+      erfSize: 420000,
+      floorSize: 380,
+      addressText: "R525 North, Musina",
+      lat: -22.34,
+      lng: 30.04,
+      images: [
+        "https://picsum.photos/seed/vprop-4/1200/800",
+        "https://picsum.photos/seed/vprop-4b/1200/800",
+      ],
+      featured: true,
+      publishedAt: new Date("2026-01-18T09:00:00Z"),
+      status: ListingStatus.ACTIVE,
+      locationKey: "Musina|Nancefield",
+      agentKey: "mpho",
+    },
+    {
+      title: "Three-Bed Rental in Malamulele",
+      description: "Neat rental home with prepaid electricity and fenced yard.",
+      price: 7800,
+      saleType: SaleType.TO_RENT,
+      category: ListingCategory.RESIDENTIAL,
+      propertyType: "House",
+      bedrooms: 3,
+      bathrooms: 2,
+      parking: 1,
+      erfSize: 450,
+      floorSize: 160,
+      addressText: "27 Main Road, Section E",
+      lat: -23.012,
+      lng: 30.664,
+      images: [
+        "https://picsum.photos/seed/vprop-5/1200/800",
+        "https://picsum.photos/seed/vprop-5b/1200/800",
+        "https://picsum.photos/seed/vprop-5c/1200/800",
+      ],
+      status: ListingStatus.ACTIVE,
+      locationKey: "Malamulele|Section E",
+      agentKey: "lufuno",
+    },
+    {
+      title: "Rental Flat in Makhado Newtown",
+      description:
+        "Sunny one-bedroom flat with private entrance and reliable water backup.",
+      price: 5600,
+      saleType: SaleType.TO_RENT,
+      category: ListingCategory.RESIDENTIAL,
+      propertyType: "Apartment/Flat",
+      bedrooms: 1,
+      bathrooms: 1,
+      parking: 1,
+      erfSize: null,
+      floorSize: 58,
+      addressText: "31 Newtown Street, Makhado",
+      lat: -23.055,
+      lng: 29.893,
+      images: [
+        "https://picsum.photos/seed/vprop-6/1200/800",
+        "https://picsum.photos/seed/vprop-6b/1200/800",
+        "https://picsum.photos/seed/vprop-6c/1200/800",
+      ],
+      status: ListingStatus.ACTIVE,
+      locationKey: "Louis Trichardt (Makhado)|Newtown",
+      agentKey: "mpho",
+    },
+    {
+      title: "Retail Shop Front in Makhado CBD",
+      description:
+        "Street-facing retail space with high foot traffic and storage.",
+      price: 2100000,
+      saleType: SaleType.FOR_SALE,
+      category: ListingCategory.COMMERCIAL,
+      propertyType: "Retail",
+      bedrooms: null,
+      bathrooms: 2,
+      parking: 8,
+      erfSize: 900,
+      floorSize: 320,
+      addressText: "95 Krogh Street, Makhado",
+      lat: -23.046,
+      lng: 29.903,
+      images: [
+        "https://picsum.photos/seed/vprop-7/1200/800",
+        "https://picsum.photos/seed/vprop-7b/1200/800",
+      ],
+      featured: true,
+      publishedAt: new Date("2026-01-16T09:00:00Z"),
+      status: ListingStatus.ACTIVE,
+      locationKey: "Louis Trichardt (Makhado)|Newtown",
+      agentKey: "tshifhiwa",
+    },
+    {
+      title: "Office Suite To Let in Thohoyandou",
+      description:
+        "First-floor office suite with reception area and fibre-ready setup.",
+      price: 22000,
+      saleType: SaleType.TO_RENT,
+      category: ListingCategory.COMMERCIAL,
+      propertyType: "Office",
+      bedrooms: null,
+      bathrooms: 1,
+      parking: 6,
+      erfSize: null,
+      floorSize: 180,
+      addressText: "12 Mphephu Drive, Thohoyandou",
+      lat: -22.954,
+      lng: 30.452,
+      images: [
+        "https://picsum.photos/seed/vprop-8/1200/800",
+        "https://picsum.photos/seed/vprop-8b/1200/800",
+        "https://picsum.photos/seed/vprop-8c/1200/800",
+      ],
+      status: ListingStatus.ACTIVE,
+      locationKey: "Thohoyandou|Sibasa",
+      agentKey: "tshifhiwa",
+    },
+    {
+      title: "Warehouse Yard in Musina Logistics Zone",
+      description:
+        "Secure warehouse with roller doors and fenced truck access yard.",
+      price: 32000,
+      saleType: SaleType.TO_RENT,
+      category: ListingCategory.COMMERCIAL,
+      propertyType: "Warehouse",
+      bedrooms: null,
+      bathrooms: 2,
+      parking: 10,
+      erfSize: 2400,
+      floorSize: 620,
+      addressText: "1 Border Freight Road, Musina",
+      lat: -22.347,
+      lng: 30.04,
+      images: ["https://picsum.photos/seed/vprop-9/1200/800"],
+      status: ListingStatus.ACTIVE,
+      locationKey: "Musina|Nancefield",
+      agentKey: "tshifhiwa",
+    },
+    {
+      title: "Mixed-Use Building For Sale",
+      description:
+        "Ground-floor retail with upper-level office suites and stable tenancy.",
+      price: 4650000,
+      saleType: SaleType.FOR_SALE,
+      category: ListingCategory.COMMERCIAL,
+      propertyType: "Mixed Use",
+      bedrooms: null,
+      bathrooms: 4,
+      parking: 14,
+      erfSize: 1350,
+      floorSize: 780,
+      addressText: "28 Songozwi Drive, Makhado",
+      lat: -23.045,
+      lng: 29.901,
+      images: ["https://picsum.photos/seed/vprop-10/1200/800"],
+      featured: true,
+      publishedAt: new Date("2026-01-14T09:00:00Z"),
+      status: ListingStatus.ACTIVE,
+      locationKey: "Louis Trichardt (Makhado)|Songozwi",
+      agentKey: "tshifhiwa",
+    },
+    {
+      title: "Ridge View Development Phase 1",
+      description:
+        "Serviced stands in a planned residential development with phased release.",
+      price: 0,
+      saleType: SaleType.FOR_SALE,
+      category: ListingCategory.DEVELOPMENT,
+      propertyType: "Development",
+      bedrooms: null,
+      bathrooms: null,
+      parking: null,
+      erfSize: 500,
+      floorSize: null,
+      addressText: "Ridge View Estate, Thohoyandou",
+      lat: -22.958,
+      lng: 30.446,
+      images: ["https://picsum.photos/seed/vprop-11/1200/800"],
+      publishedAt: null,
+      status: ListingStatus.DRAFT,
+      locationKey: "Thohoyandou|Maniini",
+      agentKey: "lufuno",
+    },
+    {
+      title: "Townhouse Rental with Backup Water",
+      description:
+        "Two-bedroom townhouse in a secure complex with communal play area.",
+      price: 7200,
+      saleType: SaleType.TO_RENT,
+      category: ListingCategory.RESIDENTIAL,
+      propertyType: "Townhouse",
+      bedrooms: 2,
+      bathrooms: 1,
+      parking: 1,
+      erfSize: null,
+      floorSize: 88,
+      addressText: "7 Heritage Close, Thohoyandou",
+      lat: -22.964,
+      lng: 30.455,
+      images: ["https://picsum.photos/seed/vprop-12/1200/800"],
+      featured: true,
+      publishedAt: new Date("2026-01-22T09:00:00Z"),
+      status: ListingStatus.ACTIVE,
+      locationKey: "Thohoyandou|Maniini",
+      agentKey: "mpho",
+    },
+  ];
+
+  await Promise.all(
+    listings.map((listing) =>
+      prisma.listing.create({
+        data: {
+          title: listing.title,
+          description: listing.description,
+          price: listing.price,
+          saleType: listing.saleType,
+          category: listing.category,
+          propertyType: listing.propertyType,
+          bedrooms: listing.bedrooms,
+          bathrooms: listing.bathrooms,
+          parking: listing.parking,
+          erfSize: listing.erfSize,
+          floorSize: listing.floorSize,
+          addressText: listing.addressText,
+          lat: listing.lat,
+          lng: listing.lng,
+          images: listing.images,
+          featured: listing.featured ?? false,
+          publishedAt:
+            listing.publishedAt !== undefined
+              ? listing.publishedAt
+              : listing.status === ListingStatus.ACTIVE
+                ? new Date("2026-01-12T09:00:00Z")
+                : null,
+          status: listing.status,
+          locationId: locationByKey[listing.locationKey].id,
+          agentId: agentByKey[listing.agentKey].id,
+        },
+      }),
+    ),
+  );
+
+  await prisma.development.createMany({
+    data: [
+      {
+        name: "Ridge View Estate",
+        town: "Thohoyandou",
+        area: "Maniini",
+        description:
+          "Serviced stands and starter homes with planned community facilities.",
+        priceFrom: 385000,
+      },
+      {
+        name: "Makhado Urban Homes",
+        town: "Louis Trichardt (Makhado)",
+        area: "Songozwi",
+        description:
+          "Mixed housing product focused on affordable family homes.",
+        priceFrom: 520000,
+      },
+      {
+        name: "Musina Logistics Park",
+        town: "Musina",
+        area: "Nancefield",
+        description:
+          "Commercial development for warehousing and light industrial use.",
+        priceFrom: null,
+      },
+      {
+        name: "Malamulele East Gardens",
+        town: "Malamulele",
+        area: "Section E",
+        description:
+          "Planned residential extension with phased stand releases.",
+        priceFrom: 290000,
+      },
+    ],
+  });
+}
+
+main()
+  .then(async () => {
+    await prisma.$disconnect();
+  })
+  .catch(async (error) => {
+    console.error(error);
+    await prisma.$disconnect();
+    process.exit(1);
+  });

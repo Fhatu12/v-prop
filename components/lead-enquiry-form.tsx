@@ -1,0 +1,148 @@
+"use client";
+
+import type { FormEvent } from "react";
+import { useState } from "react";
+
+type LeadEnquiryFormProps = {
+  listingId?: string;
+  title?: string;
+  intro?: string;
+  submitLabel?: string;
+  successMessage?: string;
+};
+
+export function LeadEnquiryForm({
+  listingId,
+  title = "Contact agent / Enquire",
+  intro,
+  submitLabel = "Send enquiry",
+  successMessage = "Enquiry sent successfully.",
+}: LeadEnquiryFormProps) {
+  const [status, setStatus] = useState<
+    "idle" | "loading" | "success" | "error"
+  >("idle");
+  const [errorMessage, setErrorMessage] = useState("");
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+
+    const payload = {
+      listingId: listingId || undefined,
+      name:
+        typeof formData.get("name") === "string" ? formData.get("name") : "",
+      phone:
+        typeof formData.get("phone") === "string" ? formData.get("phone") : "",
+      email:
+        typeof formData.get("email") === "string" ? formData.get("email") : "",
+      message:
+        typeof formData.get("message") === "string"
+          ? formData.get("message")
+          : "",
+      company:
+        typeof formData.get("company") === "string"
+          ? formData.get("company")
+          : "",
+    };
+
+    setStatus("loading");
+    setErrorMessage("");
+
+    try {
+      const response = await fetch("/api/leads", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const data = (await response.json()) as { ok?: boolean; error?: string };
+      if (data.ok) {
+        event.currentTarget.reset();
+        setStatus("success");
+        return;
+      }
+
+      setStatus("error");
+      setErrorMessage(data.error || "Unable to submit enquiry right now.");
+    } catch {
+      setStatus("error");
+      setErrorMessage("Unable to submit enquiry right now.");
+    }
+  }
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      className="relative space-y-3 rounded-xl border border-[var(--border)] bg-white p-5"
+    >
+      <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
+      {intro && <p className="text-sm text-slate-600">{intro}</p>}
+      <label className="block space-y-1 text-sm">
+        <span className="font-medium">Name</span>
+        <input
+          type="text"
+          name="name"
+          minLength={2}
+          maxLength={60}
+          required
+          className="w-full rounded-md border border-slate-300 px-3 py-2"
+        />
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span className="font-medium">Phone</span>
+        <input
+          type="text"
+          name="phone"
+          minLength={7}
+          maxLength={20}
+          required
+          className="w-full rounded-md border border-slate-300 px-3 py-2"
+        />
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span className="font-medium">Email (optional)</span>
+        <input
+          type="email"
+          name="email"
+          maxLength={120}
+          className="w-full rounded-md border border-slate-300 px-3 py-2"
+        />
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span className="font-medium">Message</span>
+        <textarea
+          name="message"
+          maxLength={1000}
+          rows={4}
+          className="w-full rounded-md border border-slate-300 px-3 py-2"
+        />
+      </label>
+      <div
+        className="absolute -left-[9999px] top-auto h-px w-px overflow-hidden"
+        aria-hidden="true"
+      >
+        <label className="block">
+          Company
+          <input type="text" name="company" autoComplete="off" tabIndex={-1} />
+        </label>
+      </div>
+
+      {status === "success" && (
+        <p className="text-sm text-emerald-700">{successMessage}</p>
+      )}
+      {status === "error" && (
+        <p className="text-sm text-red-700">{errorMessage}</p>
+      )}
+
+      <button
+        type="submit"
+        disabled={status === "loading"}
+        className="rounded-md bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {status === "loading" ? "Sending..." : submitLabel}
+      </button>
+    </form>
+  );
+}
