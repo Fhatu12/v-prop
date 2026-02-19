@@ -48,6 +48,9 @@ type ImageMutationResponse = {
   }>;
 };
 
+const saleTypeOptions = Object.values(SaleType);
+const listingCategoryOptions = Object.values(ListingCategory);
+
 const wizardSteps = [
   "Basics",
   "Location",
@@ -132,6 +135,17 @@ function mapFieldToWizardStep(field: string): number {
   return fieldToStep[field] ?? 0;
 }
 
+function getValidEnumValue<T extends string>(
+  value: string,
+  values: readonly T[],
+): T {
+  if (values.includes(value as T)) {
+    return value as T;
+  }
+
+  return values[0];
+}
+
 export function AgentListingForm({
   mode,
   listingId,
@@ -152,11 +166,28 @@ export function AgentListingForm({
   );
   const [imageError, setImageError] = useState("");
   const [wizardCreateError, setWizardCreateError] = useState("");
+  const [wizardCreateFieldErrors, setWizardCreateFieldErrors] = useState<
+    Record<string, string>
+  >({});
   const [isCreatingDraft, setIsCreatingDraft] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [activeImageId, setActiveImageId] = useState("");
+  const [titleValue, setTitleValue] = useState(values.title);
+  const [propertyTypeValue, setPropertyTypeValue] = useState(
+    values.propertyType,
+  );
+  const [saleTypeValue, setSaleTypeValue] = useState<SaleType>(() =>
+    getValidEnumValue(values.saleType, saleTypeOptions),
+  );
+  const [categoryValue, setCategoryValue] = useState<ListingCategory>(() =>
+    getValidEnumValue(values.category, listingCategoryOptions),
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const visibleFieldErrors = {
+    ...state.fieldErrors,
+    ...wizardCreateFieldErrors,
+  };
 
   const imagesInputValue = useMemo(
     () => imageItems.map((image) => image.url).join(", "),
@@ -166,6 +197,15 @@ export function AgentListingForm({
   useEffect(() => {
     setCurrentListingId(listingId ?? "");
   }, [listingId]);
+
+  useEffect(() => {
+    setTitleValue(values.title);
+    setPropertyTypeValue(values.propertyType);
+    setSaleTypeValue(getValidEnumValue(values.saleType, saleTypeOptions));
+    setCategoryValue(
+      getValidEnumValue(values.category, listingCategoryOptions),
+    );
+  }, [values.category, values.propertyType, values.saleType, values.title]);
 
   useEffect(() => {
     if (mode !== "edit" || !listingId || typeof window === "undefined") {
@@ -245,6 +285,7 @@ export function AgentListingForm({
     createFormData.set("category", readValue("category"));
 
     setWizardCreateError("");
+    setWizardCreateFieldErrors({});
     setIsCreatingDraft(true);
 
     try {
@@ -254,6 +295,7 @@ export function AgentListingForm({
       );
 
       if (result.ok && result.createdId) {
+        setWizardCreateFieldErrors({});
         setCurrentListingId(result.createdId);
         setStepIndex(1);
         if (typeof window !== "undefined") {
@@ -269,8 +311,10 @@ export function AgentListingForm({
         return;
       }
 
+      setWizardCreateFieldErrors(result.fieldErrors ?? {});
       setWizardCreateError(result.error || "Unable to create draft listing.");
     } catch {
+      setWizardCreateFieldErrors({});
       setWizardCreateError("Unable to create draft listing.");
     } finally {
       setIsCreatingDraft(false);
@@ -487,51 +531,61 @@ export function AgentListingForm({
             <span className="font-medium">Title</span>
             <input
               name="title"
-              defaultValue={values.title}
+              value={titleValue}
+              onChange={(event) => setTitleValue(event.target.value)}
               maxLength={120}
               required
               className={uiInputClass}
             />
-            <ErrorText fieldErrors={state.fieldErrors} field="title" />
+            <ErrorText fieldErrors={visibleFieldErrors} field="title" />
           </label>
           <label className="space-y-1 text-sm">
             <span className="font-medium">Property type</span>
             <input
               name="propertyType"
-              defaultValue={values.propertyType}
+              value={propertyTypeValue}
+              onChange={(event) => setPropertyTypeValue(event.target.value)}
               maxLength={80}
               required
               className={uiInputClass}
             />
-            <ErrorText fieldErrors={state.fieldErrors} field="propertyType" />
+            <ErrorText fieldErrors={visibleFieldErrors} field="propertyType" />
           </label>
           <label className="space-y-1 text-sm">
             <span className="font-medium">Sale type</span>
             <select
               name="saleType"
-              defaultValue={values.saleType}
+              value={saleTypeValue}
+              onChange={(event) =>
+                setSaleTypeValue(event.target.value as SaleType)
+              }
               className={uiInputClass}
             >
-              {Object.values(SaleType).map((option) => (
+              {saleTypeOptions.map((option) => (
                 <option key={option} value={option}>
                   {option}
                 </option>
               ))}
             </select>
+            <ErrorText fieldErrors={visibleFieldErrors} field="saleType" />
           </label>
           <label className="space-y-1 text-sm">
             <span className="font-medium">Category</span>
             <select
               name="category"
-              defaultValue={values.category}
+              value={categoryValue}
+              onChange={(event) =>
+                setCategoryValue(event.target.value as ListingCategory)
+              }
               className={uiInputClass}
             >
-              {Object.values(ListingCategory).map((option) => (
+              {listingCategoryOptions.map((option) => (
                 <option key={option} value={option}>
                   {option}
                 </option>
               ))}
             </select>
+            <ErrorText fieldErrors={visibleFieldErrors} field="category" />
           </label>
         </div>
       </section>
@@ -853,8 +907,19 @@ export function AgentListingForm({
       {state.error ? (
         <p className={`text-sm ${uiErrorTextClass}`}>{state.error}</p>
       ) : null}
+      {process.env.NODE_ENV !== "production" && state.error ? (
+        <p className="text-xs text-[color:var(--muted-foreground)]">
+          Invalid fields: {Object.keys(state.fieldErrors ?? {}).join(", ")}
+        </p>
+      ) : null}
       {wizardCreateError ? (
         <p className={`text-sm ${uiErrorTextClass}`}>{wizardCreateError}</p>
+      ) : null}
+      {process.env.NODE_ENV !== "production" && wizardCreateError ? (
+        <p className="text-xs text-[color:var(--muted-foreground)]">
+          Invalid fields:{" "}
+          {Object.keys(wizardCreateFieldErrors ?? {}).join(", ")}
+        </p>
       ) : null}
       {state.ok && state.message ? (
         <p className="text-sm text-[color:var(--accent-foreground)]">
