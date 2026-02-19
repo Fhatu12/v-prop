@@ -2,6 +2,12 @@
 
 import type { FormEvent } from "react";
 import { useState } from "react";
+import {
+  uiButtonPrimaryClass,
+  uiCardClass,
+  uiErrorTextClass,
+  uiInputClass,
+} from "@/components/ui";
 
 type LeadEnquiryFormProps = {
   listingId?: string;
@@ -75,48 +81,58 @@ export function LeadEnquiryForm({
   return (
     <form
       onSubmit={onSubmit}
-      className="relative space-y-3 rounded-xl border border-[var(--border)] bg-white p-5"
+      className={`relative space-y-3 p-5 ${uiCardClass}`}
     >
-      <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-      {intro && <p className="text-sm text-slate-600">{intro}</p>}
+      <h2 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
+        {title}
+      </h2>
+      {intro && (
+        <p className="text-sm text-[color:var(--muted-foreground)]">{intro}</p>
+      )}
       <label className="block space-y-1 text-sm">
-        <span className="font-medium">Name</span>
+        <span className="font-medium text-[color:var(--foreground)]">Name</span>
         <input
           type="text"
           name="name"
           minLength={2}
           maxLength={60}
           required
-          className="w-full rounded-md border border-slate-300 px-3 py-2"
+          className={uiInputClass}
         />
       </label>
       <label className="block space-y-1 text-sm">
-        <span className="font-medium">Phone</span>
+        <span className="font-medium text-[color:var(--foreground)]">
+          Phone
+        </span>
         <input
           type="text"
           name="phone"
           minLength={7}
           maxLength={20}
           required
-          className="w-full rounded-md border border-slate-300 px-3 py-2"
+          className={uiInputClass}
         />
       </label>
       <label className="block space-y-1 text-sm">
-        <span className="font-medium">Email (optional)</span>
+        <span className="font-medium text-[color:var(--foreground)]">
+          Email (optional)
+        </span>
         <input
           type="email"
           name="email"
           maxLength={120}
-          className="w-full rounded-md border border-slate-300 px-3 py-2"
+          className={uiInputClass}
         />
       </label>
       <label className="block space-y-1 text-sm">
-        <span className="font-medium">Message</span>
+        <span className="font-medium text-[color:var(--foreground)]">
+          Message
+        </span>
         <textarea
           name="message"
           maxLength={1000}
           rows={4}
-          className="w-full rounded-md border border-slate-300 px-3 py-2"
+          className={uiInputClass}
         />
       </label>
       <div
@@ -130,16 +146,18 @@ export function LeadEnquiryForm({
       </div>
 
       {status === "success" && (
-        <p className="text-sm text-emerald-700">{successMessage}</p>
+        <p className="text-sm text-[color:var(--accent-foreground)]">
+          {successMessage}
+        </p>
       )}
       {status === "error" && (
-        <p className="text-sm text-red-700">{errorMessage}</p>
+        <p className={`text-sm ${uiErrorTextClass}`}>{errorMessage}</p>
       )}
 
       <button
         type="submit"
         disabled={status === "loading"}
-        className="rounded-md bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+        className={uiButtonPrimaryClass}
       >
         {status === "loading" ? "Sending..." : submitLabel}
       </button>

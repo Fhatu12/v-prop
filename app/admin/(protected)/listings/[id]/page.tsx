@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminListingForm } from "@/components/admin/admin-listing-form";
 import {
   deleteAdminListingAction,
   updateAdminListingAction,
 } from "@/app/admin/(protected)/listings/actions";
+import {
+  uiButtonDangerClass,
+  uiButtonSecondaryClass,
+  uiSectionCardClass,
+} from "@/components/ui";
 import { getAdminCsrfTokenFromCookie } from "@/lib/admin-auth-server";
 import { mapListingToAdminFormValues } from "@/lib/admin-listings";
 import { prisma } from "@/lib/prisma";
@@ -39,7 +45,9 @@ export default async function AdminEditListingPage({ params }: PageProps) {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-lg font-semibold text-slate-900">Edit listing</h2>
+      <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
+        Edit listing
+      </h2>
       <AdminListingForm
         mode="edit"
         listingId={listing.id}
@@ -50,16 +58,21 @@ export default async function AdminEditListingPage({ params }: PageProps) {
 
       <form
         action={deleteAdminListingAction}
-        className="rounded-xl border border-red-200 bg-red-50 p-4"
+        className={`space-y-3 border-dashed ${uiSectionCardClass}`}
       >
         <input type="hidden" name="listingId" value={listing.id} />
         <input type="hidden" name="csrfToken" value={csrfToken} />
-        <button
-          type="submit"
-          className="rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white"
-        >
-          Delete listing
-        </button>
+        <p className="text-sm text-[color:var(--muted-foreground)]">
+          Deleting this listing is permanent.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/listings" className={uiButtonSecondaryClass}>
+            Cancel
+          </Link>
+          <button type="submit" className={uiButtonDangerClass}>
+            Delete listing
+          </button>
+        </div>
       </form>
     </section>
   );

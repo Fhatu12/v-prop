@@ -2,6 +2,11 @@
 
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import {
+  uiButtonPrimaryClass,
+  uiCardClass,
+  uiInputClass,
+} from "@/components/ui";
 import { buildAreaPath, type TownRouteMapEntry } from "@/lib/listings";
 
 type SearchFormProps = {
@@ -83,17 +88,16 @@ export function SearchForm({ towns, townRouteMap }: SearchFormProps) {
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className="space-y-4 rounded-xl border border-[var(--border)] bg-white p-4 shadow-sm"
-    >
+    <form onSubmit={onSubmit} className={`space-y-5 p-5 ${uiCardClass}`}>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="space-y-1 text-sm">
-          <span className="font-medium">Route</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
+            Route
+          </span>
           <select
             name="routeType"
             defaultValue="forSale"
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           >
             {routeOptions.map((option) => (
               <option key={option.value} value={option.value}>
@@ -104,12 +108,10 @@ export function SearchForm({ towns, townRouteMap }: SearchFormProps) {
         </label>
 
         <label className="space-y-1 text-sm">
-          <span className="font-medium">Town</span>
-          <select
-            name="town"
-            defaultValue=""
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
-          >
+          <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
+            Town
+          </span>
+          <select name="town" defaultValue="" className={uiInputClass}>
             <option value="">All towns</option>
             {towns.map((town) => (
               <option key={town} value={town}>
@@ -120,64 +122,70 @@ export function SearchForm({ towns, townRouteMap }: SearchFormProps) {
         </label>
 
         <label className="space-y-1 text-sm sm:col-span-2">
-          <span className="font-medium">Keyword</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
+            Keyword
+          </span>
           <input
             type="text"
             name="q"
             maxLength={120}
             placeholder="Search by title, address, or description"
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
         </label>
 
         <div className="space-y-1 text-sm sm:col-span-2">
-          <span className="font-medium">Price range (ZAR)</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
+            Price range (ZAR)
+          </span>
           <div className="grid grid-cols-2 gap-2">
             <input
               type="number"
               name="minPrice"
               min={0}
               placeholder="Min"
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className={uiInputClass}
             />
             <input
               type="number"
               name="maxPrice"
               min={0}
               placeholder="Max"
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className={uiInputClass}
             />
           </div>
         </div>
 
         <label className="space-y-1 text-sm">
-          <span className="font-medium">Bedrooms (minimum)</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
+            Bedrooms (minimum)
+          </span>
           <input
             type="number"
             name="bedrooms"
             min={0}
             placeholder="Any"
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
         </label>
 
         <label className="space-y-1 text-sm">
-          <span className="font-medium">Property type</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
+            Property type
+          </span>
           <input
             type="text"
             name="propertyType"
             placeholder="House, Apartment/Flat, Farm"
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
         </label>
 
         <label className="space-y-1 text-sm">
-          <span className="font-medium">Sort</span>
-          <select
-            name="sort"
-            defaultValue="newest"
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
-          >
+          <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
+            Sort
+          </span>
+          <select name="sort" defaultValue="newest" className={uiInputClass}>
             {sortOptions.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -187,10 +195,7 @@ export function SearchForm({ towns, townRouteMap }: SearchFormProps) {
         </label>
       </div>
 
-      <button
-        type="submit"
-        className="rounded-md bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90"
-      >
+      <button type="submit" className={uiButtonPrimaryClass}>
         Search listings
       </button>
     </form>

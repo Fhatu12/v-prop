@@ -3,8 +3,16 @@ import { ListingStatus, SaleType } from "@prisma/client";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ListingCard } from "@/components/listing-card";
+import { SectionCarousel } from "@/components/section-carousel";
+import {
+  uiButtonPrimaryClass,
+  uiButtonSecondaryClass,
+  uiCardClass,
+  uiSectionCardClass,
+} from "@/components/ui";
 import { buildAreaPath, resolveTownBySlug } from "@/lib/listings";
 import { prisma } from "@/lib/prisma";
+import { areasImages } from "@/lib/section-images";
 
 type PageProps = {
   params: Promise<{ town: string }> | { town: string };
@@ -77,45 +85,45 @@ export default async function TownAreaPage({ params }: PageProps) {
 
   return (
     <main className="space-y-6">
-      <section className="rounded-xl border border-[var(--border)] bg-white p-6">
-        <h1 className="text-2xl font-semibold text-slate-900">
-          {townEntry.town}
+      <section className={uiSectionCardClass}>
+        <h1 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
+          Limpopo - Vhembe - {townEntry.town}
         </h1>
-        <p className="mt-2 text-sm text-slate-600">
-          Listing directory overview for {townEntry.district},{" "}
-          {townEntry.province}.
+        <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">
+          Listing directory overview and newest published stock.
         </p>
         <div className="mt-4 flex flex-wrap gap-3 text-sm">
-          <span className="rounded-full bg-emerald-50 px-3 py-1 font-medium text-emerald-700">
+          <span className="rounded-full border border-[color:var(--border)] bg-[color:var(--muted)] px-3 py-1 text-xs font-medium text-[color:var(--muted-foreground)]">
             {forSaleCount} for sale
           </span>
-          <span className="rounded-full bg-sky-50 px-3 py-1 font-medium text-sky-700">
+          <span className="rounded-full border border-[color:var(--border)] bg-[color:var(--muted)] px-3 py-1 text-xs font-medium text-[color:var(--muted-foreground)]">
             {toRentCount} to rent
           </span>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <Link
             href={buildAreaPath("/for-sale", townEntry)}
-            className="rounded-md bg-[var(--brand)] px-3 py-2 text-xs font-semibold text-white"
+            className={uiButtonPrimaryClass}
           >
             Browse for sale
           </Link>
           <Link
             href={buildAreaPath("/to-rent", townEntry)}
-            className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700"
+            className={uiButtonSecondaryClass}
           >
             Browse to rent
           </Link>
         </div>
       </section>
+      <SectionCarousel images={areasImages} />
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-slate-900">
+        <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
           Newest listings
         </h2>
         {newestListings.length === 0 ? (
-          <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-            <p className="text-sm text-slate-600">
+          <section className={`border-dashed p-8 text-center ${uiCardClass}`}>
+            <p className="text-sm text-[color:var(--muted-foreground)]">
               No published listings in this town yet.
             </p>
           </section>

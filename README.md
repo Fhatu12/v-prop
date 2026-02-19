@@ -9,7 +9,17 @@ Create `.env.local` (never commit secrets):
 ```bash
 DATABASE_URL="file:./dev.db"
 ADMIN_PASSWORD="your-dev-admin-password"
+AGENT_COOKIE_SIGNING_KEY="change-me-for-dev"
+SEED_AGENT_EMAIL=""
+SEED_AGENT_PASSWORD=""
 ```
+
+`SEED_AGENT_EMAIL` and `SEED_AGENT_PASSWORD` are optional. If both are set,
+`npm run prisma:seed` creates one demo agent portal user linked to the first
+seeded agent.
+
+`AGENT_COOKIE_SIGNING_KEY` is required in production for agent session signing.
+The development fallback key is for local/dev/test use only.
 
 ### Local dev database (SQLite)
 
@@ -78,3 +88,5 @@ Use `npm run prisma:generate` during build if your pipeline does not run `postin
 - Health endpoint: `/api/health`
 - Sitemap: `/sitemap.xml`
 - Robots: `/robots.txt`
+- Rate limiting is currently in-memory (`lib/rate-limit.ts`) and best-effort
+  for single-instance use; use a shared store in production.

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ListingCategory, SaleType } from "@prisma/client";
 import { ListingResultsPage } from "@/components/listing-results-page";
 import type { RouteSearchParams } from "@/lib/listings";
+import { commercialImages } from "@/lib/section-images";
 
 export const metadata: Metadata = {
   title: "Commercial To Rent | v-property",
@@ -28,6 +29,7 @@ export default async function CommercialToRentPage({
         includeCategories: [ListingCategory.COMMERCIAL],
       }}
       searchParams={resolvedSearchParams}
+      carouselImages={commercialImages}
     />
   );
 }

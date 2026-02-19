@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { uiCardClass } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Disclaimer | v-property",
@@ -7,17 +8,19 @@ export const metadata: Metadata = {
 
 export default function DisclaimerPage() {
   return (
-    <main className="space-y-4 rounded-xl border border-[var(--border)] bg-white p-6">
-      <h1 className="text-2xl font-semibold text-slate-900">Disclaimer</h1>
-      <p className="text-sm text-slate-700">
+    <main className={`space-y-4 p-6 ${uiCardClass}`}>
+      <h1 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
+        Disclaimer
+      </h1>
+      <p className="text-sm text-[color:var(--foreground)]">
         Information on this platform is not financial, legal, tax, or investment
         advice.
       </p>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-[color:var(--foreground)]">
         Listings, photos, prices, and status are subject to change and may be
         updated or removed at any time.
       </p>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-[color:var(--foreground)]">
         Always verify property details directly with the relevant
         agent/owner/seller before making decisions or payments.
       </p>

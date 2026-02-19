@@ -1,5 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
+import {
+  uiButtonSecondaryClass,
+  uiCardClass,
+  uiSectionCardClass,
+} from "@/components/ui";
 import { toDisplayImageUrl } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 
@@ -21,7 +26,7 @@ export default async function EstateAgentsPage() {
 
   if (!agents) {
     return (
-      <section className="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700">
+      <section className={`p-5 ${uiCardClass}`}>
         Unable to load agents at the moment. Please try again.
       </section>
     );
@@ -29,52 +34,72 @@ export default async function EstateAgentsPage() {
 
   return (
     <main className="space-y-6">
-      <section className="rounded-xl border border-[var(--border)] bg-white p-6">
-        <h1 className="text-2xl font-semibold text-slate-900">Estate Agents</h1>
-        <p className="mt-2 text-sm text-slate-600">
+      <section className={uiSectionCardClass}>
+        <h1 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
+          Estate Agents
+        </h1>
+        <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">
           Contact local Vhembe agencies listed on v-property.
         </p>
       </section>
 
       {agents.length === 0 ? (
-        <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-          <p className="text-lg font-medium text-slate-800">
+        <section className={`border-dashed p-8 text-center ${uiCardClass}`}>
+          <p className="font-serif text-lg font-medium text-[color:var(--foreground)]">
             No agents listed yet.
           </p>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">
             Seed data or add agents in the database to populate this page.
           </p>
         </section>
       ) : (
         <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {agents.map((agent) => (
-            <article
-              key={agent.id}
-              className="rounded-xl border border-[var(--border)] bg-white p-4 shadow-sm"
-            >
-              <div className="relative mb-3 h-16 w-16 overflow-hidden rounded-full border border-slate-200">
-                <Image
-                  src={toDisplayImageUrl(agent.avatarUrl)}
-                  alt={agent.name}
-                  fill
-                  sizes="64px"
-                  className="object-cover"
-                />
-              </div>
-              <h2 className="text-lg font-semibold text-slate-900">
+            <article key={agent.id} className={`p-4 ${uiCardClass}`}>
+              {(() => {
+                const avatarSrc = toDisplayImageUrl(agent.avatarUrl);
+                const usePlainImageTag = avatarSrc.includes("api.dicebear.com");
+
+                return (
+                  <div className="relative mb-3 h-16 w-16 overflow-hidden rounded-full border border-[color:var(--border)]">
+                    {usePlainImageTag ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={avatarSrc}
+                        alt={agent.name}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <Image
+                        src={avatarSrc}
+                        alt={agent.name}
+                        fill
+                        sizes="64px"
+                        className="object-cover"
+                      />
+                    )}
+                  </div>
+                );
+              })()}
+              <h2 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
                 {agent.name}
               </h2>
               <p className="text-sm font-medium text-[var(--brand)]">
                 {agent.agencyName}
               </p>
-              <p className="mt-3 text-sm text-slate-700">{agent.phone}</p>
-              <p className="text-sm text-slate-700">{agent.email}</p>
-              <p className="mt-3 text-xs font-medium uppercase tracking-wide text-slate-500">
+              <p className="mt-3 text-sm text-[color:var(--foreground)]">
+                {agent.phone}
+              </p>
+              <p className="text-sm text-[color:var(--foreground)]">
+                {agent.email}
+              </p>
+              <p className="mt-3 text-xs font-medium uppercase tracking-wide text-[color:var(--muted-foreground)]">
                 {agent._count.listings} active and historical listings
               </p>
               <Link
                 href={`/for-sale?agentId=${agent.id}`}
-                className="mt-3 inline-flex rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700"
+                className={`mt-3 ${uiButtonSecondaryClass}`}
               >
                 View listings
               </Link>

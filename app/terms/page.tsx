@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { uiCardClass } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Terms | v-property",
@@ -7,21 +8,23 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <main className="space-y-4 rounded-xl border border-[var(--border)] bg-white p-6">
-      <h1 className="text-2xl font-semibold text-slate-900">Terms of Use</h1>
-      <p className="text-sm text-slate-700">
+    <main className={`space-y-4 p-6 ${uiCardClass}`}>
+      <h1 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
+        Terms of Use
+      </h1>
+      <p className="text-sm text-[color:var(--foreground)]">
         v-property is an informational listing platform for properties in and
         around Vhembe. Content is provided for browsing and enquiry purposes.
       </p>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-[color:var(--foreground)]">
         Listing accuracy is not guaranteed. Pricing, availability, and details
         may change without notice.
       </p>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-[color:var(--foreground)]">
         Use of this platform does not create an agency, brokerage, legal, or
         fiduciary relationship between users and v-property.
       </p>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-[color:var(--foreground)]">
         You agree not to misuse the platform, submit harmful content, or use
         automated scraping beyond reasonable browsing.
       </p>

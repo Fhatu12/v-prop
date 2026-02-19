@@ -1,11 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { uiButtonPrimaryClass, uiSectionCardClass } from "@/components/ui";
 import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = {
   title: "Admin Listings | v-property",
   description: "Create and update listing records in development.",
 };
+
+function formatIsoDate(value: Date | string) {
+  return new Date(value).toISOString().slice(0, 10);
+}
+
+function formatNumberWithGrouping(value: number) {
+  const [wholePart, decimalPart] = value.toString().split(".");
+  const groupedWholePart = wholePart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return decimalPart ? `${groupedWholePart}.${decimalPart}` : groupedWholePart;
+}
 
 export default async function AdminListingsPage() {
   const listings = await prisma.listing
@@ -20,24 +31,25 @@ export default async function AdminListingsPage() {
     .catch(() => []);
 
   return (
-    <section className="space-y-4 rounded-xl border border-[var(--border)] bg-white p-5">
+    <section className={`space-y-4 ${uiSectionCardClass}`}>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-slate-900">Listings</h2>
-        <Link
-          href="/admin/listings/new"
-          className="rounded-md bg-[var(--brand)] px-3 py-2 text-sm font-semibold text-white"
-        >
+        <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
+          Listings
+        </h2>
+        <Link href="/admin/listings/new" className={uiButtonPrimaryClass}>
           New listing
         </Link>
       </div>
 
       {listings.length === 0 ? (
-        <p className="text-sm text-slate-600">No listings available.</p>
+        <p className="text-sm text-[color:var(--muted-foreground)]">
+          No listings available.
+        </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-600">
+              <tr className="border-b border-[color:var(--border)] text-[color:var(--muted-foreground)]">
                 <th className="px-2 py-2 font-medium">Title</th>
                 <th className="px-2 py-2 font-medium">Town</th>
                 <th className="px-2 py-2 font-medium">Sale Type</th>
@@ -50,7 +62,10 @@ export default async function AdminListingsPage() {
             </thead>
             <tbody>
               {listings.map((listing) => (
-                <tr key={listing.id} className="border-b border-slate-100">
+                <tr
+                  key={listing.id}
+                  className="border-b border-[color:var(--border)]"
+                >
                   <td className="px-2 py-2">{listing.title}</td>
                   <td className="px-2 py-2">
                     {listing.location.town}, {listing.location.area}
@@ -62,18 +77,16 @@ export default async function AdminListingsPage() {
                   </td>
                   <td className="px-2 py-2">
                     {listing.publishedAt
-                      ? new Date(listing.publishedAt).toLocaleDateString(
-                          "en-ZA",
-                        )
+                      ? formatIsoDate(listing.publishedAt)
                       : "Not published"}
                   </td>
                   <td className="px-2 py-2">
-                    R {listing.price.toLocaleString("en-ZA")}
+                    R {formatNumberWithGrouping(listing.price)}
                   </td>
                   <td className="px-2 py-2">
                     <Link
                       href={`/admin/listings/${listing.id}`}
-                      className="font-medium text-[var(--brand)]"
+                      className="font-medium text-[color:var(--primary)]"
                     >
                       Edit
                     </Link>

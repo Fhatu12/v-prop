@@ -1,0 +1,176 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import {
+  getAuthenticatedAgentUser,
+  verifyAgentCsrfToken,
+} from "@/lib/agent-auth-server";
+import {
+  createAgentListing,
+  deleteAgentDraftListing,
+  initialAgentListingActionState,
+  parseAgentListingForm,
+  submitAgentListingForReview,
+  updateAgentDraftListing,
+  type AgentListingActionState,
+} from "@/lib/agent-listings";
+
+function getUnauthorizedState(): AgentListingActionState {
+  return {
+    ...initialAgentListingActionState,
+    error: "Unauthorized.",
+  };
+}
+
+function getListingId(formData: FormData): string {
+  const listingIdValue = formData.get("listingId");
+  return typeof listingIdValue === "string" ? listingIdValue.trim() : "";
+}
+
+export async function createAgentListingAction(
+  _previousState: AgentListingActionState,
+  formData: FormData,
+): Promise<AgentListingActionState> {
+  const user = await getAuthenticatedAgentUser();
+  if (!user) {
+    return getUnauthorizedState();
+  }
+  if (!(await verifyAgentCsrfToken(formData))) {
+    return getUnauthorizedState();
+  }
+
+  const { input, fieldErrors } = parseAgentListingForm(formData);
+  if (!input) {
+    return {
+      ...initialAgentListingActionState,
+      error: "Please fix the highlighted fields.",
+      fieldErrors,
+    };
+  }
+
+  try {
+    const listing = await createAgentListing(user.agentId, input);
+    revalidatePath("/agent");
+    revalidatePath("/agent/listings");
+    redirect(`/agent/listings/${listing.id}`);
+  } catch {
+    return {
+      ...initialAgentListingActionState,
+      error: "Unable to create draft listing.",
+    };
+  }
+}
+
+export async function updateAgentListingAction(
+  _previousState: AgentListingActionState,
+  formData: FormData,
+): Promise<AgentListingActionState> {
+  const user = await getAuthenticatedAgentUser();
+  if (!user) {
+    return getUnauthorizedState();
+  }
+  if (!(await verifyAgentCsrfToken(formData))) {
+    return getUnauthorizedState();
+  }
+
+  const listingId = getListingId(formData);
+  if (!listingId || listingId.length > 40) {
+    return {
+      ...initialAgentListingActionState,
+      error: "Listing identifier is invalid.",
+    };
+  }
+
+  const { input, fieldErrors } = parseAgentListingForm(formData);
+  if (!input) {
+    return {
+      ...initialAgentListingActionState,
+      error: "Please fix the highlighted fields.",
+      fieldErrors,
+    };
+  }
+
+  try {
+    const updated = await updateAgentDraftListing(
+      user.agentId,
+      listingId,
+      input,
+    );
+    if (!updated) {
+      return {
+        ...initialAgentListingActionState,
+        error: "Only draft listings can be edited.",
+      };
+    }
+
+    revalidatePath("/agent");
+    revalidatePath("/agent/listings");
+    revalidatePath(`/agent/listings/${listingId}`);
+    return {
+      ok: true,
+      message: "Draft listing updated.",
+      fieldErrors: {},
+    };
+  } catch {
+    return {
+      ...initialAgentListingActionState,
+      error: "Unable to update draft listing.",
+    };
+  }
+}
+
+export async function deleteAgentListingAction(
+  formData: FormData,
+): Promise<void> {
+  const user = await getAuthenticatedAgentUser();
+  if (!user) {
+    redirect("/agent/login");
+  }
+  if (!(await verifyAgentCsrfToken(formData))) {
+    redirect("/agent/listings");
+  }
+
+  const listingId = getListingId(formData);
+  if (!listingId || listingId.length > 40) {
+    redirect("/agent/listings");
+  }
+
+  try {
+    await deleteAgentDraftListing(user.agentId, listingId);
+    revalidatePath("/agent");
+    revalidatePath("/agent/listings");
+  } catch {
+    // Ignore and return to listing list.
+  }
+
+  redirect("/agent/listings");
+}
+
+export async function submitAgentListingForReviewAction(
+  formData: FormData,
+): Promise<void> {
+  const user = await getAuthenticatedAgentUser();
+  if (!user) {
+    redirect("/agent/login");
+  }
+  if (!(await verifyAgentCsrfToken(formData))) {
+    redirect("/agent/listings");
+  }
+
+  const listingId = getListingId(formData);
+  if (!listingId || listingId.length > 40) {
+    redirect("/agent/listings");
+  }
+
+  try {
+    await submitAgentListingForReview(user.agentId, listingId);
+    revalidatePath("/agent");
+    revalidatePath("/agent/listings");
+    revalidatePath(`/agent/listings/${listingId}`);
+  } catch {
+    // Ignore and return to current page.
+  }
+
+  redirect(`/agent/listings/${listingId}`);
+}

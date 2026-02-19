@@ -1,12 +1,22 @@
 import Link from "next/link";
 import { ListingCard } from "@/components/listing-card";
+import { SectionCarousel } from "@/components/section-carousel";
+import {
+  uiButtonPrimaryClass,
+  uiButtonSecondaryClass,
+  uiCardClass,
+  uiInputClass,
+  uiSectionCardClass,
+} from "@/components/ui";
 import {
   buildPageHref,
   getListingResults,
   getTownOptions,
+  parseListingFilters,
   type ListingQueryOptions,
   type RouteSearchParams,
 } from "@/lib/listings";
+import type { SectionImage } from "@/lib/section-images";
 
 type ListingResultsPageProps = {
   pathname: string;
@@ -15,6 +25,7 @@ type ListingResultsPageProps = {
   queryOptions: ListingQueryOptions;
   searchParams: RouteSearchParams;
   lockedTown?: string;
+  carouselImages?: SectionImage[];
 };
 
 function getSearchValue(
@@ -103,21 +114,22 @@ export async function ListingResultsPage({
   queryOptions,
   searchParams,
   lockedTown,
+  carouselImages,
 }: ListingResultsPageProps) {
   const [result, townOptions] = await Promise.all([
     getListingResults(queryOptions, searchParams).catch(() => null),
     getTownOptions().catch(() => []),
   ]);
-
-  if (!result) {
-    return (
-      <section className="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700">
-        We could not load listings right now. Please refresh and try again.
-      </section>
-    );
-  }
-
-  const { listings, pagination, filters } = result;
+  const fallbackFilters = parseListingFilters(searchParams);
+  const listings = result?.listings ?? [];
+  const filters = result?.filters ?? fallbackFilters;
+  const pagination = result?.pagination ?? {
+    page: 1,
+    totalPages: 1,
+    totalCount: 0,
+    pageSize: 6,
+  };
+  const hasLoadError = !result;
   const activeFilterLabels = getActiveFilterLabels(searchParams);
   const clearAgentHref = buildQueryHref(pathname, searchParams, {
     agentId: undefined,
@@ -134,47 +146,60 @@ export async function ListingResultsPage({
 
   return (
     <main className="space-y-6">
-      <section className="rounded-xl border border-[var(--border)] bg-white p-5">
-        <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-        <p className="mt-1 text-sm text-slate-600">{subtitle}</p>
+      <section className={uiSectionCardClass}>
+        <h1 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
+          {title}
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-[color:var(--muted-foreground)]">
+          {subtitle}
+        </p>
       </section>
+      {carouselImages && carouselImages.length > 0 && (
+        <SectionCarousel images={carouselImages} />
+      )}
 
       <section className="grid gap-5 lg:grid-cols-[270px_1fr]">
-        <aside className="h-fit rounded-xl border border-[var(--border)] bg-white p-4">
-          <h2 className="text-base font-semibold text-slate-900">Filters</h2>
-          <form action={pathname} method="get" className="mt-4 space-y-3">
+        <aside className={`h-fit p-5 lg:sticky lg:top-24 ${uiCardClass}`}>
+          <h2 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
+            Filters
+          </h2>
+          <form action={pathname} method="get" className="mt-4 space-y-4">
             <label className="block space-y-1 text-sm">
-              <span className="font-medium text-slate-700">Keyword</span>
+              <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
+                Keyword
+              </span>
               <input
                 type="text"
                 name="q"
                 maxLength={120}
                 defaultValue={filters.q ?? ""}
                 placeholder="Title, description, address"
-                className="w-full rounded-md border border-slate-300 px-3 py-2"
+                className={uiInputClass}
               />
             </label>
 
             {townLockActive ? (
-              <div className="space-y-2 rounded-md border border-emerald-200 bg-emerald-50 p-3">
-                <p className="text-sm font-medium text-emerald-800">
+              <div className="space-y-2 rounded-md border border-[color:var(--border)] bg-[color:var(--muted)] p-3">
+                <p className="text-sm font-medium text-[color:var(--foreground)]">
                   Town locked: {lockedTown}
                 </p>
                 <input type="hidden" name="town" value={lockedTown} />
                 <Link
                   href={clearTownHref}
-                  className="text-xs font-medium text-emerald-700 underline"
+                  className="text-xs font-medium text-[color:var(--primary)] underline"
                 >
                   Clear town lock
                 </Link>
               </div>
             ) : (
               <label className="block space-y-1 text-sm">
-                <span className="font-medium text-slate-700">Town</span>
+                <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
+                  Town
+                </span>
                 <select
                   name="town"
                   defaultValue={filters.town ?? ""}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2"
+                  className={uiInputClass}
                 >
                   <option value="">All towns</option>
                   {townOptions.map((town) => (
@@ -187,7 +212,7 @@ export async function ListingResultsPage({
             )}
 
             <div className="space-y-1">
-              <span className="text-sm font-medium text-slate-700">
+              <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
                 Price range (ZAR)
               </span>
               <div className="grid grid-cols-2 gap-2">
@@ -197,7 +222,7 @@ export async function ListingResultsPage({
                   min={0}
                   defaultValue={filters.minPrice ?? ""}
                   placeholder="Min"
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  className={uiInputClass}
                 />
                 <input
                   type="number"
@@ -205,13 +230,13 @@ export async function ListingResultsPage({
                   min={0}
                   defaultValue={filters.maxPrice ?? ""}
                   placeholder="Max"
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  className={uiInputClass}
                 />
               </div>
             </div>
 
             <label className="block space-y-1 text-sm">
-              <span className="font-medium text-slate-700">
+              <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
                 Bedrooms (minimum)
               </span>
               <input
@@ -219,17 +244,19 @@ export async function ListingResultsPage({
                 name="bedrooms"
                 min={0}
                 defaultValue={filters.bedrooms ?? ""}
-                className="w-full rounded-md border border-slate-300 px-3 py-2"
+                className={uiInputClass}
               />
             </label>
 
             <label className="block space-y-1 text-sm">
-              <span className="font-medium text-slate-700">Property type</span>
+              <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
+                Property type
+              </span>
               <input
                 type="text"
                 name="propertyType"
                 defaultValue={filters.propertyType ?? ""}
-                className="w-full rounded-md border border-slate-300 px-3 py-2"
+                className={uiInputClass}
               />
             </label>
 
@@ -242,7 +269,7 @@ export async function ListingResultsPage({
             )}
 
             {filters.agentId && (
-              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              <div className="rounded-md border border-[color:var(--border)] bg-[color:var(--muted)] px-3 py-2 text-xs text-[color:var(--muted-foreground)]">
                 Agent filter is applied.{" "}
                 <Link href={clearAgentHref} className="font-medium underline">
                   Clear
@@ -251,16 +278,10 @@ export async function ListingResultsPage({
             )}
 
             <div className="flex gap-2 pt-1">
-              <button
-                type="submit"
-                className="rounded-md bg-[var(--brand)] px-3 py-2 text-sm font-semibold text-white"
-              >
+              <button type="submit" className={uiButtonPrimaryClass}>
                 Apply
               </button>
-              <Link
-                href={pathname}
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700"
-              >
+              <Link href={pathname} className={uiButtonSecondaryClass}>
                 Reset
               </Link>
             </div>
@@ -268,9 +289,9 @@ export async function ListingResultsPage({
         </aside>
 
         <div className="space-y-4">
-          <section className="rounded-xl border border-[var(--border)] bg-white p-4">
+          <section className={`p-4 ${uiCardClass}`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm font-medium text-slate-700">
+              <p className="text-sm font-medium text-[color:var(--foreground)]">
                 {pagination.totalCount} listing
                 {pagination.totalCount === 1 ? "" : "s"} found
               </p>
@@ -320,16 +341,13 @@ export async function ListingResultsPage({
                 <select
                   name="sort"
                   defaultValue={filters.sort}
-                  className="rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  className={uiInputClass}
                 >
                   <option value="newest">Newest</option>
                   <option value="priceAsc">Price: Low to High</option>
                   <option value="priceDesc">Price: High to Low</option>
                 </select>
-                <button
-                  type="submit"
-                  className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700"
-                >
+                <button type="submit" className={uiButtonSecondaryClass}>
                   Sort
                 </button>
               </form>
@@ -340,7 +358,7 @@ export async function ListingResultsPage({
                 {activeFilterLabels.map((label) => (
                   <span
                     key={label}
-                    className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700"
+                    className="rounded-full bg-[color:var(--accent)] px-3 py-1 text-xs font-medium text-[color:var(--accent-foreground)]"
                   >
                     {label}
                   </span>
@@ -350,12 +368,16 @@ export async function ListingResultsPage({
           </section>
 
           {listings.length === 0 ? (
-            <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-              <p className="text-lg font-medium text-slate-800">
-                No listings matched these filters.
+            <section className={`border-dashed p-8 text-center ${uiCardClass}`}>
+              <p className="font-serif text-lg font-medium text-[color:var(--foreground)]">
+                {hasLoadError
+                  ? "We could not load listings right now."
+                  : "No listings matched these filters."}
               </p>
-              <p className="mt-2 text-sm text-slate-600">
-                Try removing some filters or selecting another town.
+              <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">
+                {hasLoadError
+                  ? "Please refresh and try again."
+                  : "Try removing some filters or selecting another town."}
               </p>
             </section>
           ) : (
@@ -366,7 +388,9 @@ export async function ListingResultsPage({
             </section>
           )}
 
-          <section className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-white p-4">
+          <section
+            className={`flex items-center justify-between p-4 ${uiCardClass}`}
+          >
             {pagination.page > 1 ? (
               <Link
                 href={buildPageHref(
@@ -374,20 +398,20 @@ export async function ListingResultsPage({
                   searchParams,
                   pagination.page - 1,
                 )}
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                className={uiButtonSecondaryClass}
               >
                 Previous
               </Link>
             ) : (
               <span
                 aria-disabled
-                className="cursor-not-allowed rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-400"
+                className="cursor-not-allowed rounded-md border border-[color:var(--border)] px-3 py-2 text-sm text-[color:var(--muted-foreground)] opacity-70"
               >
                 Previous
               </span>
             )}
 
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-[color:var(--muted-foreground)]">
               Page {pagination.page} of {pagination.totalPages}
             </p>
 
@@ -398,14 +422,14 @@ export async function ListingResultsPage({
                   searchParams,
                   pagination.page + 1,
                 )}
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                className={uiButtonSecondaryClass}
               >
                 Next
               </Link>
             ) : (
               <span
                 aria-disabled
-                className="cursor-not-allowed rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-400"
+                className="cursor-not-allowed rounded-md border border-[color:var(--border)] px-3 py-2 text-sm text-[color:var(--muted-foreground)] opacity-70"
               >
                 Next
               </span>

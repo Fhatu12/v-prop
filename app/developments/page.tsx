@@ -1,5 +1,8 @@
+import { SectionCarousel } from "@/components/section-carousel";
+import { uiCardClass, uiSectionCardClass } from "@/components/ui";
 import { formatCurrency } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { developmentsImages } from "@/lib/section-images";
 
 export default async function DevelopmentsPage() {
   const developments = await prisma.development
@@ -12,29 +15,31 @@ export default async function DevelopmentsPage() {
 
   return (
     <main className="space-y-6">
-      <section className="rounded-xl border border-[var(--border)] bg-white p-6">
-        <h1 className="text-2xl font-semibold text-slate-900">Developments</h1>
-        <p className="mt-2 text-sm text-slate-600">
+      <section className={uiSectionCardClass}>
+        <h1 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
+          Developments
+        </h1>
+        <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">
           New and planned residential and commercial development opportunities
           across Vhembe.
         </p>
       </section>
+      <SectionCarousel images={developmentsImages} />
 
       {developments.length === 0 ? (
-        <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-          <p className="text-sm text-slate-600">No developments listed yet.</p>
+        <section className={`border-dashed p-8 text-center ${uiCardClass}`}>
+          <p className="text-sm text-[color:var(--muted-foreground)]">
+            No developments listed yet.
+          </p>
         </section>
       ) : (
         <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {developments.map((development) => (
-            <article
-              key={development.id}
-              className="rounded-xl border border-[var(--border)] bg-white p-4 shadow-sm"
-            >
-              <h2 className="text-lg font-semibold text-slate-900">
+            <article key={development.id} className={`p-4 ${uiCardClass}`}>
+              <h2 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
                 {development.name}
               </h2>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-[color:var(--muted-foreground)]">
                 {development.town}
                 {development.area ? `, ${development.area}` : ""}
               </p>
@@ -43,9 +48,11 @@ export default async function DevelopmentsPage() {
                   from {formatCurrency(development.priceFrom)}
                 </p>
               ) : (
-                <p className="mt-3 text-sm text-slate-500">Price on request</p>
+                <p className="mt-3 text-sm text-[color:var(--muted-foreground)]">
+                  Price on request
+                </p>
               )}
-              <p className="mt-3 text-sm text-slate-700">
+              <p className="mt-3 text-sm text-[color:var(--foreground)]">
                 {development.description}
               </p>
             </article>

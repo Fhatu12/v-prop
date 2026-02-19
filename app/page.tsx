@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { ListingStatus } from "@prisma/client";
+import Image from "next/image";
 import Link from "next/link";
 import { ListingCard } from "@/components/listing-card";
 import { SearchForm } from "@/components/search-form";
+import { uiCardClass, uiSectionCardClass } from "@/components/ui";
 import {
   buildAreaPath,
   getAreaDrilldown,
@@ -87,34 +89,52 @@ export default async function HomePage() {
 
   return (
     <main className="space-y-8">
-      <section className="rounded-2xl border border-[var(--border)] bg-white p-6 shadow-sm">
-        <p className="text-sm font-semibold uppercase tracking-wide text-[var(--brand)]">
-          Vhembe, Limpopo
-        </p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
-          v-property for Vhembe homes, rentals, farms, and land
-        </h1>
-        <p className="mt-2 max-w-3xl text-slate-600">
-          Browse local listings with practical filters and area drilldown
-          navigation built for rural to semi-rural communities.
-        </p>
+      <section
+        className={`relative min-h-[280px] overflow-hidden sm:min-h-[320px] ${uiSectionCardClass}`}
+      >
+        <Image
+          src="/images/hero/hero-rural-settlement.jpg"
+          alt="Rural settlement and landscape in Vhembe"
+          fill
+          priority
+          sizes="(max-width: 768px) 100vw, 1152px"
+          className="object-cover"
+        />
+        <div
+          className="absolute inset-0 bg-[color:var(--foreground)]/50"
+          aria-hidden="true"
+        />
+        <div className="relative z-10 max-w-3xl py-6 sm:py-10">
+          <p className="text-sm font-semibold uppercase tracking-wide text-[color:var(--primary-foreground)]">
+            Vhembe, Limpopo
+          </p>
+          <h1 className="font-serif mt-2 text-4xl font-semibold tracking-tight text-[color:var(--primary-foreground)] sm:text-5xl">
+            v-property for Vhembe homes, rentals, farms, and land
+          </h1>
+          <p className="mt-3 max-w-3xl text-base leading-relaxed text-[color:var(--primary-foreground)]">
+            Browse local listings with practical filters and area drilldown
+            navigation built for rural to semi-rural communities.
+          </p>
+        </div>
       </section>
 
       <SearchForm towns={towns} townRouteMap={townRouteMap} />
 
-      <section className="rounded-2xl border border-[var(--border)] bg-white p-6 shadow-sm">
-        <h2 className="text-xl font-semibold text-slate-900">Browse by area</h2>
-        <p className="mt-2 text-sm text-slate-600">
+      <section className={uiSectionCardClass}>
+        <h2 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
+          Browse by area
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-[color:var(--muted-foreground)]">
           Quick links by town to jump straight into listing results.
         </p>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {Object.entries(areaDrilldown).map(([town, areas]) => (
             <article
               key={town}
-              className="rounded-xl border border-slate-200 p-4"
+              className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] p-4 shadow-sm"
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
                   {town}
                 </h3>
                 <Link
@@ -132,7 +152,7 @@ export default async function HomePage() {
                 {areas.map((area) => (
                   <span
                     key={`${town}-${area}`}
-                    className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700"
+                    className="rounded-full border border-[color:var(--border)] bg-[color:var(--muted)] px-3 py-1 text-xs text-[color:var(--muted-foreground)]"
                   >
                     {area}
                   </span>
@@ -145,7 +165,7 @@ export default async function HomePage() {
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold text-slate-900">
+          <h2 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
             Featured in Vhembe
           </h2>
           <Link
@@ -156,8 +176,8 @@ export default async function HomePage() {
           </Link>
         </div>
         {featuredListings.length === 0 ? (
-          <section className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center">
-            <p className="text-sm text-slate-600">
+          <section className={`border-dashed p-8 text-center ${uiCardClass}`}>
+            <p className="text-sm text-[color:var(--muted-foreground)]">
               Featured listings will appear here once published.
             </p>
           </section>

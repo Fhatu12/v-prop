@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LeadEnquiryForm } from "@/components/lead-enquiry-form";
+import { uiSectionCardClass } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Contact | v-property",
@@ -8,10 +9,12 @@ export const metadata: Metadata = {
 
 export default function ContactPage() {
   return (
-    <main className="space-y-5">
-      <section className="rounded-xl border border-[var(--border)] bg-white p-6">
-        <h1 className="text-2xl font-semibold text-slate-900">Contact</h1>
-        <p className="mt-2 text-sm text-slate-700">
+    <main className="space-y-6">
+      <section className={uiSectionCardClass}>
+        <h1 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
+          Contact
+        </h1>
+        <p className="mt-2 text-sm text-[color:var(--foreground)]">
           General enquiries:{" "}
           <span className="font-medium">hello@v-property.example</span>
         </p>

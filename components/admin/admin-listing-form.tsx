@@ -3,6 +3,12 @@
 import { ListingCategory, ListingStatus, SaleType } from "@prisma/client";
 import { useActionState } from "react";
 import {
+  uiButtonPrimaryClass,
+  uiCardClass,
+  uiErrorTextClass,
+  uiInputClass,
+} from "@/components/ui";
+import {
   initialAdminListingActionState,
   type AdminListingActionState,
   type AdminListingFormValues,
@@ -40,7 +46,7 @@ function ErrorText({
     return null;
   }
 
-  return <p className="text-xs text-red-700">{error}</p>;
+  return <p className={`text-xs ${uiErrorTextClass}`}>{error}</p>;
 }
 
 export function AdminListingForm({
@@ -56,10 +62,7 @@ export function AdminListingForm({
   );
 
   return (
-    <form
-      action={formAction}
-      className="space-y-6 rounded-xl border border-[var(--border)] bg-white p-5"
-    >
+    <form action={formAction} className={`space-y-6 p-5 ${uiCardClass}`}>
       {listingId && <input type="hidden" name="listingId" value={listingId} />}
       <input type="hidden" name="csrfToken" value={csrfToken} />
 
@@ -71,7 +74,7 @@ export function AdminListingForm({
             defaultValue={values.title}
             maxLength={120}
             required
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="title" />
         </label>
@@ -84,7 +87,7 @@ export function AdminListingForm({
             defaultValue={values.price}
             min={0}
             required
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="price" />
         </label>
@@ -94,7 +97,7 @@ export function AdminListingForm({
           <select
             name="saleType"
             defaultValue={values.saleType}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           >
             {Object.values(SaleType).map((option) => (
               <option key={option} value={option}>
@@ -109,7 +112,7 @@ export function AdminListingForm({
           <select
             name="category"
             defaultValue={values.category}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           >
             {Object.values(ListingCategory).map((option) => (
               <option key={option} value={option}>
@@ -126,7 +129,7 @@ export function AdminListingForm({
             defaultValue={values.propertyType}
             maxLength={80}
             required
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="propertyType" />
         </label>
@@ -136,7 +139,7 @@ export function AdminListingForm({
           <select
             name="status"
             defaultValue={values.status}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           >
             {Object.values(ListingStatus).map((option) => (
               <option key={option} value={option}>
@@ -152,7 +155,7 @@ export function AdminListingForm({
             type="datetime-local"
             name="publishedAt"
             defaultValue={values.publishedAt}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="publishedAt" />
         </label>
@@ -162,9 +165,11 @@ export function AdminListingForm({
             type="checkbox"
             name="featured"
             defaultChecked={values.featured}
-            className="h-4 w-4 rounded border-slate-300"
+            className="h-4 w-4 rounded border-[color:var(--border)]"
           />
-          <span className="font-medium text-slate-700">Featured listing</span>
+          <span className="font-medium text-[color:var(--foreground)]">
+            Featured listing
+          </span>
         </label>
       </section>
 
@@ -176,7 +181,7 @@ export function AdminListingForm({
           maxLength={4000}
           rows={4}
           required
-          className="w-full rounded-md border border-slate-300 px-3 py-2"
+          className={uiInputClass}
         />
         <ErrorText fieldErrors={state.fieldErrors} field="description" />
       </label>
@@ -189,7 +194,7 @@ export function AdminListingForm({
             name="bedrooms"
             defaultValue={values.bedrooms}
             min={0}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="bedrooms" />
         </label>
@@ -200,7 +205,7 @@ export function AdminListingForm({
             name="bathrooms"
             defaultValue={values.bathrooms}
             min={0}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="bathrooms" />
         </label>
@@ -211,7 +216,7 @@ export function AdminListingForm({
             name="parking"
             defaultValue={values.parking}
             min={0}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="parking" />
         </label>
@@ -222,7 +227,7 @@ export function AdminListingForm({
             name="erfSize"
             defaultValue={values.erfSize}
             min={0}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="erfSize" />
         </label>
@@ -233,7 +238,7 @@ export function AdminListingForm({
             name="floorSize"
             defaultValue={values.floorSize}
             min={0}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="floorSize" />
         </label>
@@ -246,7 +251,7 @@ export function AdminListingForm({
           defaultValue={values.addressText}
           maxLength={180}
           required
-          className="w-full rounded-md border border-slate-300 px-3 py-2"
+          className={uiInputClass}
         />
         <ErrorText fieldErrors={state.fieldErrors} field="addressText" />
       </label>
@@ -258,7 +263,7 @@ export function AdminListingForm({
             type="text"
             name="lat"
             defaultValue={values.lat}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="lat" />
         </label>
@@ -268,7 +273,7 @@ export function AdminListingForm({
             type="text"
             name="lng"
             defaultValue={values.lng}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="lng" />
         </label>
@@ -280,7 +285,7 @@ export function AdminListingForm({
           name="images"
           defaultValue={values.images}
           rows={3}
-          className="w-full rounded-md border border-slate-300 px-3 py-2"
+          className={uiInputClass}
         />
         <ErrorText fieldErrors={state.fieldErrors} field="images" />
       </label>
@@ -293,7 +298,7 @@ export function AdminListingForm({
             defaultValue={values.province}
             maxLength={80}
             required
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="province" />
         </label>
@@ -304,7 +309,7 @@ export function AdminListingForm({
             defaultValue={values.district}
             maxLength={80}
             required
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="district" />
         </label>
@@ -315,7 +320,7 @@ export function AdminListingForm({
             defaultValue={values.town}
             maxLength={80}
             required
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="town" />
         </label>
@@ -326,7 +331,7 @@ export function AdminListingForm({
             defaultValue={values.area}
             maxLength={80}
             required
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="area" />
         </label>
@@ -340,7 +345,7 @@ export function AdminListingForm({
             defaultValue={values.agentName}
             maxLength={80}
             required
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="agentName" />
         </label>
@@ -351,7 +356,7 @@ export function AdminListingForm({
             defaultValue={values.agentPhone}
             maxLength={20}
             required
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="agentPhone" />
         </label>
@@ -363,7 +368,7 @@ export function AdminListingForm({
             defaultValue={values.agentEmail}
             maxLength={120}
             required
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="agentEmail" />
         </label>
@@ -374,7 +379,7 @@ export function AdminListingForm({
             defaultValue={values.agencyName}
             maxLength={100}
             required
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="agencyName" />
         </label>
@@ -385,21 +390,25 @@ export function AdminListingForm({
             name="avatarUrl"
             defaultValue={values.avatarUrl}
             maxLength={300}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className={uiInputClass}
           />
           <ErrorText fieldErrors={state.fieldErrors} field="avatarUrl" />
         </label>
       </section>
 
-      {state.error && <p className="text-sm text-red-700">{state.error}</p>}
+      {state.error && (
+        <p className={`text-sm ${uiErrorTextClass}`}>{state.error}</p>
+      )}
       {state.ok && state.message && (
-        <p className="text-sm text-emerald-700">{state.message}</p>
+        <p className="text-sm text-[color:var(--accent-foreground)]">
+          {state.message}
+        </p>
       )}
 
       <button
         type="submit"
         disabled={isPending}
-        className="rounded-md bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+        className={uiButtonPrimaryClass}
       >
         {isPending
           ? "Saving..."

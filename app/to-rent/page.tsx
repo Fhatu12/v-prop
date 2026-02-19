@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ListingCategory, SaleType } from "@prisma/client";
 import { ListingResultsPage } from "@/components/listing-results-page";
 import type { RouteSearchParams } from "@/lib/listings";
+import { rentImages } from "@/lib/section-images";
 
 export const metadata: Metadata = {
   title: "To Rent | v-property Vhembe",
@@ -28,6 +29,7 @@ export default async function ToRentPage({ searchParams }: PageProps) {
         ],
       }}
       searchParams={resolvedSearchParams}
+      carouselImages={rentImages}
     />
   );
 }

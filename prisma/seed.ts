@@ -4,6 +4,7 @@ import {
   PrismaClient,
   SaleType,
 } from "@prisma/client";
+import { hash } from "bcryptjs";
 
 const prisma = new PrismaClient();
 
@@ -29,6 +30,63 @@ type SeedListing = {
   locationKey: string;
   agentKey: string;
 };
+
+const houseListingImagePaths = [
+  "/images/listings/houses/house-01.jpg",
+  "/images/listings/houses/house-02.jpg",
+  "/images/listings/houses/house-03.jpg",
+  "/images/listings/houses/house-04.jpg",
+  "/images/listings/houses/house-05.jpg",
+  "/images/listings/houses/house-06.jpg",
+  "/images/listings/houses/house-07.jpg",
+  "/images/listings/houses/house-08.jpg",
+];
+
+const landListingImagePaths = [
+  "/images/listings/land/land-01.jpg",
+  "/images/listings/land/land-02.jpg",
+  "/images/listings/land/land-03.jpg",
+  "/images/listings/land/land-04.jpg",
+  "/images/listings/land/land-05.jpg",
+  "/images/listings/land/land-06.jpg",
+  "/images/listings/land/land-07.jpg",
+  "/images/listings/land/land-08.jpg",
+];
+
+const commercialListingImagePaths = [
+  "/images/listings/commercial/commercial-01.jpg",
+  "/images/listings/commercial/commercial-02.jpg",
+  "/images/listings/commercial/commercial-03.jpg",
+  "/images/listings/commercial/commercial-04.jpg",
+  "/images/listings/commercial/commercial-05.jpg",
+  "/images/listings/commercial/commercial-06.jpg",
+  "/images/listings/commercial/commercial-07.jpg",
+  "/images/listings/commercial/commercial-08.jpg",
+];
+
+function getDicebearFunEmojiAvatarUrl(seed: string): string {
+  return `https://api.dicebear.com/9.x/fun-emoji/svg?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&eyes=cute,wink,wink2,stars&mouth=wideSmile,smileTeeth,lilSmile,smileLol`;
+}
+
+function getSeedListingImages(
+  category: ListingCategory,
+  listingIndex: number,
+): string[] {
+  const sourceImages =
+    category === ListingCategory.COMMERCIAL
+      ? commercialListingImagePaths
+      : category === ListingCategory.FARM || category === ListingCategory.LAND
+        ? landListingImagePaths
+        : houseListingImagePaths;
+  const startIndex = (listingIndex * 2) % sourceImages.length;
+
+  return [
+    sourceImages[startIndex],
+    sourceImages[(startIndex + 1) % sourceImages.length],
+    sourceImages[(startIndex + 2) % sourceImages.length],
+    sourceImages[(startIndex + 3) % sourceImages.length],
+  ];
+}
 
 async function main() {
   await prisma.lead.deleteMany();
@@ -95,7 +153,7 @@ async function main() {
         phone: "+27 82 456 1111",
         email: "lufuno@vprop.co.za",
         agencyName: "Vhembe Prime Realty",
-        avatarUrl: "https://picsum.photos/seed/v-agent-1/200/200",
+        avatarUrl: getDicebearFunEmojiAvatarUrl("lufuno"),
       },
     }),
     prisma.agent.create({
@@ -104,7 +162,7 @@ async function main() {
         phone: "+27 83 555 2222",
         email: "mpho@vprop.co.za",
         agencyName: "Limpopo Nest Properties",
-        avatarUrl: "https://picsum.photos/seed/v-agent-2/200/200",
+        avatarUrl: getDicebearFunEmojiAvatarUrl("mpho"),
       },
     }),
     prisma.agent.create({
@@ -113,7 +171,7 @@ async function main() {
         phone: "+27 84 999 3333",
         email: "tshifhiwa@vprop.co.za",
         agencyName: "North Gate Commercial",
-        avatarUrl: "https://picsum.photos/seed/v-agent-3/200/200",
+        avatarUrl: getDicebearFunEmojiAvatarUrl("tshifhiwa"),
       },
     }),
   ]);
@@ -128,6 +186,26 @@ async function main() {
   const agentByKey = Object.fromEntries(
     agents.map((agent) => [agent.email.split("@")[0], agent]),
   );
+
+  const seedAgentEmail = (process.env.SEED_AGENT_EMAIL || "")
+    .trim()
+    .toLowerCase();
+  const seedAgentPassword = (process.env.SEED_AGENT_PASSWORD || "").trim();
+  if (
+    seedAgentEmail &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(seedAgentEmail) &&
+    seedAgentPassword.length >= 8 &&
+    seedAgentPassword.length <= 120
+  ) {
+    const passwordHash = await hash(seedAgentPassword, 12);
+    await prisma.agentUser.create({
+      data: {
+        email: seedAgentEmail,
+        passwordHash,
+        agentId: agents[0].id,
+      },
+    });
+  }
 
   const listings: SeedListing[] = [
     {
@@ -426,7 +504,7 @@ async function main() {
   ];
 
   await Promise.all(
-    listings.map((listing) =>
+    listings.map((listing, listingIndex) =>
       prisma.listing.create({
         data: {
           title: listing.title,
@@ -443,7 +521,7 @@ async function main() {
           addressText: listing.addressText,
           lat: listing.lat,
           lng: listing.lng,
-          images: listing.images,
+          images: getSeedListingImages(listing.category, listingIndex),
           featured: listing.featured ?? false,
           publishedAt:
             listing.publishedAt !== undefined

@@ -25,6 +25,7 @@ enum ListingStatus {
   SOLD
   RENTED
   DRAFT
+  PENDING_REVIEW
 }
 
 model Location {
@@ -49,6 +50,32 @@ model Agent {
   avatarUrl  String?
   createdAt  DateTime  @default(now())
   listings   Listing[]
+  user       AgentUser?
+}
+
+model AgentUser {
+  id           String         @id @default(cuid())
+  email        String         @unique
+  passwordHash String
+  agentId      String         @unique
+  lastLoginAt  DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  agent        Agent          @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  sessions     AgentSession[]
+
+  @@index([email])
+}
+
+model AgentSession {
+  id        String    @id @default(cuid())
+  token     String    @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime  @default(now())
+  user      AgentUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }
 
 model Listing {

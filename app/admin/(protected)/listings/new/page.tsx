@@ -14,7 +14,9 @@ export default async function AdminNewListingPage() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-lg font-semibold text-slate-900">Create listing</h2>
+      <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
+        Create listing
+      </h2>
       <AdminListingForm
         mode="create"
         csrfToken={csrfToken}

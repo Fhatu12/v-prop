@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { ListingCategory, Prisma } from "@prisma/client";
 
 const currencyFormatter = new Intl.NumberFormat("en-ZA", {
   style: "currency",
@@ -9,9 +9,23 @@ const currencyFormatter = new Intl.NumberFormat("en-ZA", {
 const allowedRemoteImageHosts = new Set([
   "picsum.photos",
   "images.unsplash.com",
+  "api.dicebear.com",
 ]);
 
-export const localPlaceholderImagePath = "/property-placeholder.svg";
+export const localPropertyPlaceholderImagePath = "/property-placeholder.svg";
+export const localLandPlaceholderImagePath =
+  "/images/placeholders/placeholder-land.jpg";
+export const localPlaceholderImagePath = localPropertyPlaceholderImagePath;
+
+function getCategoryPlaceholderImagePath(
+  category?: ListingCategory | null,
+): string {
+  if (category === "LAND" || category === "FARM") {
+    return localLandPlaceholderImagePath;
+  }
+
+  return localPropertyPlaceholderImagePath;
+}
 
 export function formatCurrency(amount: number): string {
   return currencyFormatter.format(amount);
@@ -27,9 +41,14 @@ export function getImageUrls(images: Prisma.JsonValue | null): string[] {
   );
 }
 
-export function toDisplayImageUrl(imageUrl: string | undefined | null): string {
+export function toDisplayImageUrl(
+  imageUrl: string | undefined | null,
+  category?: ListingCategory | null,
+): string {
+  const fallbackImagePath = getCategoryPlaceholderImagePath(category);
+
   if (!imageUrl) {
-    return localPlaceholderImagePath;
+    return fallbackImagePath;
   }
 
   if (imageUrl.startsWith("/")) {
@@ -45,8 +64,8 @@ export function toDisplayImageUrl(imageUrl: string | undefined | null): string {
       return imageUrl;
     }
   } catch {
-    return localPlaceholderImagePath;
+    return fallbackImagePath;
   }
 
-  return localPlaceholderImagePath;
+  return fallbackImagePath;
 }
