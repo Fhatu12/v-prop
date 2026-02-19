@@ -3,10 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AgentLoginForm } from "@/components/agent/agent-login-form";
 import { uiCardClass } from "@/components/ui";
-import {
-  ensureAgentCsrfCookie,
-  isAgentAuthenticated,
-} from "@/lib/agent-auth-server";
+import { isAgentAuthenticated } from "@/lib/agent-auth-server";
 
 export const metadata: Metadata = {
   title: "Agent Login | v-property",
@@ -18,8 +15,6 @@ export default async function AgentLoginPage() {
     redirect("/agent");
   }
 
-  const csrfToken = await ensureAgentCsrfCookie();
-
   return (
     <main className={`mx-auto max-w-md p-6 ${uiCardClass}`}>
       <h1 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
@@ -29,7 +24,7 @@ export default async function AgentLoginPage() {
         Access your listing workspace to draft and submit listings for review.
       </p>
       <div className="mt-5">
-        <AgentLoginForm csrfToken={csrfToken} />
+        <AgentLoginForm />
       </div>
       <p className="mt-4 text-sm text-[color:var(--muted-foreground)]">
         Need an account?{" "}
