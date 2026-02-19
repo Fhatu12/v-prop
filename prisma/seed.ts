@@ -480,6 +480,32 @@ async function main() {
       agentKey: "lufuno",
     },
     {
+      title: "Estate Home Awaiting Review",
+      description:
+        "Four-bedroom family listing submitted for admin review and publication.",
+      price: 1840000,
+      saleType: SaleType.FOR_SALE,
+      category: ListingCategory.RESIDENTIAL,
+      propertyType: "House",
+      bedrooms: 4,
+      bathrooms: 2,
+      parking: 2,
+      erfSize: 700,
+      floorSize: 240,
+      addressText: "9 Maungani Crescent, Thohoyandou",
+      lat: -22.958,
+      lng: 30.448,
+      images: [
+        "https://picsum.photos/seed/vprop-13/1200/800",
+        "https://picsum.photos/seed/vprop-13b/1200/800",
+        "https://picsum.photos/seed/vprop-13c/1200/800",
+      ],
+      publishedAt: null,
+      status: ListingStatus.PENDING_REVIEW,
+      locationKey: "Thohoyandou|Sibasa",
+      agentKey: "lufuno",
+    },
+    {
       title: "Townhouse Rental with Backup Water",
       description:
         "Two-bedroom townhouse in a secure complex with communal play area.",

@@ -10,6 +10,23 @@ export const metadata: Metadata = {
   description: "Manage your own listing drafts and submissions.",
 };
 
+function getStatusPillClass(status: string): string {
+  if (status === "PENDING_REVIEW") {
+    return "border-amber-500/40 bg-amber-500/10 text-amber-700";
+  }
+  if (status === "ACTIVE") {
+    return "border-emerald-500/40 bg-emerald-500/10 text-emerald-700";
+  }
+  if (status === "DRAFT") {
+    return "border-slate-500/40 bg-slate-500/10 text-slate-700";
+  }
+  if (status === "REJECTED") {
+    return "border-red-500/40 bg-red-500/10 text-red-700";
+  }
+
+  return "border-[color:var(--border)] bg-[color:var(--muted)] text-[color:var(--foreground)]";
+}
+
 function formatIsoDate(value: Date | string) {
   return new Date(value).toISOString().slice(0, 10);
 }
@@ -57,13 +74,14 @@ export default async function AgentListingsPage() {
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-[860px] text-left text-sm">
             <thead>
               <tr className="border-b border-[color:var(--border)] text-[color:var(--muted-foreground)]">
                 <th className="px-2 py-2 font-medium">Title</th>
                 <th className="px-2 py-2 font-medium">Town</th>
                 <th className="px-2 py-2 font-medium">Sale Type</th>
                 <th className="px-2 py-2 font-medium">Status</th>
+                <th className="px-2 py-2 font-medium">Review Note</th>
                 <th className="px-2 py-2 font-medium">Updated</th>
                 <th className="px-2 py-2 font-medium">Price</th>
                 <th className="px-2 py-2 font-medium">Action</th>
@@ -80,7 +98,18 @@ export default async function AgentListingsPage() {
                     {listing.location.town}, {listing.location.area}
                   </td>
                   <td className="px-2 py-2">{listing.saleType}</td>
-                  <td className="px-2 py-2">{listing.status}</td>
+                  <td className="px-2 py-2">
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${getStatusPillClass(
+                        listing.status,
+                      )}`}
+                    >
+                      {listing.status}
+                    </span>
+                  </td>
+                  <td className="px-2 py-2 text-xs text-[color:var(--muted-foreground)]">
+                    {listing.reviewNote || "None"}
+                  </td>
                   <td className="px-2 py-2">
                     {formatIsoDate(listing.updatedAt)}
                   </td>

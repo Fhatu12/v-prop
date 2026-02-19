@@ -43,6 +43,23 @@ function getSingleSearchParam(
   return value;
 }
 
+function getStatusPillClass(status: string): string {
+  if (status === "PENDING_REVIEW") {
+    return "border-amber-500/40 bg-amber-500/10 text-amber-700";
+  }
+  if (status === "ACTIVE") {
+    return "border-emerald-500/40 bg-emerald-500/10 text-emerald-700";
+  }
+  if (status === "DRAFT") {
+    return "border-slate-500/40 bg-slate-500/10 text-slate-700";
+  }
+  if (status === "REJECTED") {
+    return "border-red-500/40 bg-red-500/10 text-red-700";
+  }
+
+  return "border-[color:var(--border)] bg-[color:var(--muted)] text-[color:var(--foreground)]";
+}
+
 export default async function AgentEditListingPage({
   params,
   searchParams,
@@ -123,6 +140,28 @@ export default async function AgentEditListingPage({
       <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
         {isDraft ? "Edit draft listing" : "Listing details"}
       </h2>
+      <section className={`space-y-2 ${uiSectionCardClass}`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-[color:var(--muted-foreground)]">
+            Status:
+          </span>
+          <span
+            className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${getStatusPillClass(
+              listing.status,
+            )}`}
+          >
+            {listing.status}
+          </span>
+        </div>
+        {listing.reviewNote ? (
+          <p className="whitespace-pre-line text-sm text-[color:var(--muted-foreground)]">
+            <span className="font-medium text-[color:var(--foreground)]">
+              Review note:
+            </span>{" "}
+            {listing.reviewNote}
+          </p>
+        ) : null}
+      </section>
 
       {isDraft ? (
         <>
@@ -165,9 +204,9 @@ export default async function AgentEditListingPage({
       ) : (
         <section className={`space-y-3 ${uiSectionCardClass}`}>
           <p className="text-sm text-[color:var(--muted-foreground)]">
-            This listing is{" "}
-            <span className="font-medium">{listing.status}</span> and can no
-            longer be edited in the agent portal.
+            {listing.status === "REJECTED"
+              ? "This listing was rejected and is read-only in the agent portal."
+              : `This listing is ${listing.status} and can no longer be edited in the agent portal.`}
           </p>
           <Link href="/agent/listings" className={uiButtonSecondaryClass}>
             Back to listings
