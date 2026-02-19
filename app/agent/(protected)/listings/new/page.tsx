@@ -31,6 +31,7 @@ export default async function AgentNewListingPage() {
         csrfToken={csrfToken}
         values={emptyAgentListingFormValues}
         action={createAgentListingAction}
+        initialImages={[]}
       />
     </section>
   );

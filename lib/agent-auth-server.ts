@@ -108,6 +108,12 @@ export async function verifyAgentCsrfToken(
 ): Promise<boolean> {
   const csrfFromForm = formData.get("csrfToken");
   const csrfToken = typeof csrfFromForm === "string" ? csrfFromForm.trim() : "";
+  return verifyAgentCsrfTokenValue(csrfToken);
+}
+
+export async function verifyAgentCsrfTokenValue(
+  csrfToken: string,
+): Promise<boolean> {
   if (!csrfToken || csrfToken.length > 200) {
     return false;
   }

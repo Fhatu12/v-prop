@@ -12,6 +12,7 @@ type FieldErrors = Record<string, string>;
 
 export type AgentListingActionState = {
   ok: boolean;
+  createdId?: string;
   message?: string;
   error?: string;
   fieldErrors: FieldErrors;
@@ -103,6 +104,25 @@ function validateRequiredString(
   maxLength: number,
   fieldErrors: FieldErrors,
 ): string {
+  if (value.length < minLength || value.length > maxLength) {
+    fieldErrors[key] =
+      `Must be between ${minLength} and ${maxLength} characters.`;
+  }
+
+  return value;
+}
+
+function validateOptionalString(
+  value: string,
+  key: string,
+  minLength: number,
+  maxLength: number,
+  fieldErrors: FieldErrors,
+): string {
+  if (!value) {
+    return "";
+  }
+
   if (value.length < minLength || value.length > maxLength) {
     fieldErrors[key] =
       `Must be between ${minLength} and ${maxLength} characters.`;
@@ -208,8 +228,8 @@ function parseImageValues(
     .map((image) => image.trim())
     .filter(Boolean);
 
-  if (images.length > 20) {
-    fieldErrors.images = "Use up to 20 image URLs.";
+  if (images.length > 12) {
+    fieldErrors.images = "Use up to 12 image URLs.";
   }
 
   const tooLongImage = images.find((image) => image.length > 300);
@@ -369,6 +389,153 @@ export function parseAgentListingForm(formData: FormData): {
   };
 }
 
+export function parseAgentListingDraftForm(formData: FormData): {
+  input: AgentListingInput | null;
+  fieldErrors: FieldErrors;
+} {
+  const fieldErrors: FieldErrors = {};
+
+  const title = validateRequiredString(
+    readString(formData, "title"),
+    "title",
+    3,
+    120,
+    fieldErrors,
+  );
+  const propertyType = validateRequiredString(
+    readString(formData, "propertyType"),
+    "propertyType",
+    2,
+    80,
+    fieldErrors,
+  );
+  const saleType = validateEnum(
+    readString(formData, "saleType"),
+    saleTypeValues,
+    "saleType",
+    fieldErrors,
+  );
+  const category = validateEnum(
+    readString(formData, "category"),
+    listingCategoryValues,
+    "category",
+    fieldErrors,
+  );
+
+  const price = validateOptionalInteger(
+    readString(formData, "price"),
+    "price",
+    0,
+    1000000000,
+    fieldErrors,
+  );
+
+  const input: AgentListingInput = {
+    title,
+    description: validateOptionalString(
+      readString(formData, "description"),
+      "description",
+      5,
+      4000,
+      fieldErrors,
+    ),
+    price: price ?? 0,
+    saleType,
+    category,
+    propertyType,
+    bedrooms: validateOptionalInteger(
+      readString(formData, "bedrooms"),
+      "bedrooms",
+      0,
+      30,
+      fieldErrors,
+    ),
+    bathrooms: validateOptionalInteger(
+      readString(formData, "bathrooms"),
+      "bathrooms",
+      0,
+      30,
+      fieldErrors,
+    ),
+    parking: validateOptionalInteger(
+      readString(formData, "parking"),
+      "parking",
+      0,
+      100,
+      fieldErrors,
+    ),
+    erfSize: validateOptionalInteger(
+      readString(formData, "erfSize"),
+      "erfSize",
+      0,
+      100000000,
+      fieldErrors,
+    ),
+    floorSize: validateOptionalInteger(
+      readString(formData, "floorSize"),
+      "floorSize",
+      0,
+      100000000,
+      fieldErrors,
+    ),
+    addressText: validateOptionalString(
+      readString(formData, "addressText"),
+      "addressText",
+      3,
+      180,
+      fieldErrors,
+    ),
+    images: parseImageValues(readString(formData, "images"), fieldErrors),
+    lat: validateOptionalFloat(
+      readString(formData, "lat"),
+      "lat",
+      -90,
+      90,
+      fieldErrors,
+    ),
+    lng: validateOptionalFloat(
+      readString(formData, "lng"),
+      "lng",
+      -180,
+      180,
+      fieldErrors,
+    ),
+    province: validateOptionalString(
+      readString(formData, "province"),
+      "province",
+      2,
+      80,
+      fieldErrors,
+    ),
+    district: validateOptionalString(
+      readString(formData, "district"),
+      "district",
+      2,
+      80,
+      fieldErrors,
+    ),
+    town: validateOptionalString(
+      readString(formData, "town"),
+      "town",
+      2,
+      80,
+      fieldErrors,
+    ),
+    area: validateOptionalString(
+      readString(formData, "area"),
+      "area",
+      2,
+      80,
+      fieldErrors,
+    ),
+  };
+
+  return {
+    input: Object.keys(fieldErrors).length > 0 ? null : input,
+    fieldErrors,
+  };
+}
+
 async function getOrCreateLocationId(
   input: AgentListingInput,
 ): Promise<string> {
@@ -424,6 +591,12 @@ export async function createAgentListing(
       floorSize: input.floorSize,
       addressText: input.addressText,
       images: input.images,
+      listingImages: {
+        create: input.images.map((url, index) => ({
+          url,
+          sortOrder: index,
+        })),
+      },
       lat: input.lat,
       lng: input.lng,
       featured: false,
@@ -491,20 +664,88 @@ export async function submitAgentListingForReview(
   agentId: string,
   listingId: string,
 ): Promise<boolean> {
-  const result = await prisma.listing.updateMany({
-    where: {
-      id: listingId,
-      agentId,
-      status: ListingStatus.DRAFT,
-    },
-    data: {
-      status: ListingStatus.PENDING_REVIEW,
-      publishedAt: null,
-      featured: false,
-    },
+  const submitted = await prisma.$transaction(async (tx) => {
+    const draftListing = await tx.listing.findFirst({
+      where: {
+        id: listingId,
+        agentId,
+        status: ListingStatus.DRAFT,
+      },
+      include: {
+        location: true,
+        listingImages: {
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+          select: {
+            url: true,
+          },
+        },
+      },
+    });
+    if (!draftListing) {
+      return false;
+    }
+
+    const imageCount = await tx.listingImage.count({
+      where: {
+        listingId,
+      },
+    });
+    if (imageCount < 3) {
+      return false;
+    }
+
+    const validationFormData = new FormData();
+    validationFormData.set("title", draftListing.title);
+    validationFormData.set("description", draftListing.description);
+    validationFormData.set("price", String(draftListing.price));
+    validationFormData.set("saleType", draftListing.saleType);
+    validationFormData.set("category", draftListing.category);
+    validationFormData.set("propertyType", draftListing.propertyType);
+    validationFormData.set("bedrooms", draftListing.bedrooms?.toString() ?? "");
+    validationFormData.set(
+      "bathrooms",
+      draftListing.bathrooms?.toString() ?? "",
+    );
+    validationFormData.set("parking", draftListing.parking?.toString() ?? "");
+    validationFormData.set("erfSize", draftListing.erfSize?.toString() ?? "");
+    validationFormData.set(
+      "floorSize",
+      draftListing.floorSize?.toString() ?? "",
+    );
+    validationFormData.set("addressText", draftListing.addressText);
+    validationFormData.set("lat", draftListing.lat?.toString() ?? "");
+    validationFormData.set("lng", draftListing.lng?.toString() ?? "");
+    validationFormData.set("province", draftListing.location.province);
+    validationFormData.set("district", draftListing.location.district);
+    validationFormData.set("town", draftListing.location.town);
+    validationFormData.set("area", draftListing.location.area);
+    validationFormData.set(
+      "images",
+      draftListing.listingImages.map((image) => image.url).join(", "),
+    );
+
+    const { input } = parseAgentListingForm(validationFormData);
+    if (!input) {
+      return false;
+    }
+
+    const result = await tx.listing.updateMany({
+      where: {
+        id: listingId,
+        agentId,
+        status: ListingStatus.DRAFT,
+      },
+      data: {
+        status: ListingStatus.PENDING_REVIEW,
+        publishedAt: null,
+        featured: false,
+      },
+    });
+
+    return result.count === 1;
   });
 
-  return result.count > 0;
+  return submitted;
 }
 
 export function mapListingToAgentFormValues(

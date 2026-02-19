@@ -1,15 +1,35 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { ListingCategory, Prisma, SaleType } from "@prisma/client";
 import { uiCardClass } from "@/components/ui";
 import { formatCurrency, getImageUrls, toDisplayImageUrl } from "@/lib/format";
-import type { ListingWithRelations } from "@/lib/listings";
 
 type ListingCardProps = {
-  listing: ListingWithRelations;
+  listing: {
+    id: string;
+    title: string;
+    images: Prisma.JsonValue | null;
+    price: number;
+    saleType: SaleType;
+    category: ListingCategory;
+    bedrooms: number | null;
+    bathrooms: number | null;
+    propertyType: string;
+    location: {
+      town: string;
+      area: string;
+    };
+    listingImages?: Array<{
+      url: string;
+    }>;
+  };
 };
 
 export function ListingCard({ listing }: ListingCardProps) {
-  const imageUrls = getImageUrls(listing.images);
+  const imageUrls =
+    listing.listingImages && listing.listingImages.length > 0
+      ? listing.listingImages.map((image) => image.url)
+      : getImageUrls(listing.images);
   const firstImage = toDisplayImageUrl(imageUrls[0], listing.category);
   const saleTypeLabel =
     listing.saleType === "FOR_SALE" ? "For Sale" : "To Rent";

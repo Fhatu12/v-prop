@@ -1,13 +1,17 @@
 "use client";
 
+import Image from "next/image";
 import { ListingCategory, SaleType } from "@prisma/client";
-import { useActionState } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import {
   uiButtonPrimaryClass,
+  uiButtonSecondaryClass,
   uiCardClass,
   uiErrorTextClass,
   uiInputClass,
 } from "@/components/ui";
+import { toDisplayImageUrl } from "@/lib/format";
 import {
   initialAgentListingActionState,
   type AgentListingActionState,
@@ -19,13 +23,40 @@ type ListingFormAction = (
   formData: FormData,
 ) => Promise<AgentListingActionState>;
 
+type AgentListingImage = {
+  id: string;
+  url: string;
+  sortOrder: number;
+};
+
 type AgentListingFormProps = {
   mode: "create" | "edit";
   listingId?: string;
   csrfToken: string;
   values: AgentListingFormValues;
   action: ListingFormAction;
+  initialImages?: AgentListingImage[];
 };
+
+type ImageMutationResponse = {
+  ok?: boolean;
+  error?: string;
+  images?: Array<{
+    id?: unknown;
+    url?: unknown;
+    sortOrder?: unknown;
+  }>;
+};
+
+const wizardSteps = [
+  "Basics",
+  "Location",
+  "Pricing",
+  "Features",
+  "Photos",
+  "Preview",
+] as const;
+const wizardResumeStepStorageKey = "agent-listing-wizard-resume-step";
 
 function ErrorText({
   fieldErrors,
@@ -42,276 +73,827 @@ function ErrorText({
   return <p className={`text-xs ${uiErrorTextClass}`}>{error}</p>;
 }
 
+function normalizeImages(
+  images: ImageMutationResponse["images"],
+): AgentListingImage[] {
+  if (!Array.isArray(images)) {
+    return [];
+  }
+
+  return images
+    .map((image) => ({
+      id: typeof image.id === "string" ? image.id : "",
+      url: typeof image.url === "string" ? image.url : "",
+      sortOrder:
+        typeof image.sortOrder === "number"
+          ? image.sortOrder
+          : Number.MAX_SAFE_INTEGER,
+    }))
+    .filter((image) => image.id && image.url)
+    .sort((left, right) => left.sortOrder - right.sortOrder)
+    .map((image, index) => ({ ...image, sortOrder: index }));
+}
+
+function normalizeInitialImages(
+  images: AgentListingImage[],
+): AgentListingImage[] {
+  return [...images]
+    .sort((left, right) => left.sortOrder - right.sortOrder)
+    .map((image, index) => ({
+      id: image.id,
+      url: image.url,
+      sortOrder: index,
+    }));
+}
+
+function mapFieldToWizardStep(field: string): number {
+  const fieldToStep: Record<string, number> = {
+    title: 0,
+    saleType: 0,
+    category: 0,
+    propertyType: 0,
+    province: 1,
+    district: 1,
+    town: 1,
+    area: 1,
+    addressText: 1,
+    price: 2,
+    erfSize: 2,
+    floorSize: 2,
+    lat: 2,
+    lng: 2,
+    bedrooms: 3,
+    bathrooms: 3,
+    parking: 3,
+    description: 3,
+    images: 4,
+  };
+
+  return fieldToStep[field] ?? 0;
+}
+
 export function AgentListingForm({
   mode,
   listingId,
   csrfToken,
   values,
   action,
+  initialImages = [],
 }: AgentListingFormProps) {
+  const router = useRouter();
   const [state, formAction, isPending] = useActionState(
     action,
     initialAgentListingActionState,
   );
+  const [stepIndex, setStepIndex] = useState(0);
+  const [currentListingId, setCurrentListingId] = useState(listingId ?? "");
+  const [imageItems, setImageItems] = useState<AgentListingImage[]>(
+    normalizeInitialImages(initialImages),
+  );
+  const [imageError, setImageError] = useState("");
+  const [wizardCreateError, setWizardCreateError] = useState("");
+  const [isCreatingDraft, setIsCreatingDraft] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [activeImageId, setActiveImageId] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  const imagesInputValue = useMemo(
+    () => imageItems.map((image) => image.url).join(", "),
+    [imageItems],
+  );
+
+  useEffect(() => {
+    setCurrentListingId(listingId ?? "");
+  }, [listingId]);
+
+  useEffect(() => {
+    if (mode !== "edit" || !listingId || typeof window === "undefined") {
+      return;
+    }
+
+    const serializedValue = window.sessionStorage.getItem(
+      wizardResumeStepStorageKey,
+    );
+    if (!serializedValue) {
+      return;
+    }
+
+    try {
+      const parsedValue = JSON.parse(serializedValue) as {
+        listingId?: string;
+        stepIndex?: number;
+      };
+      if (parsedValue.listingId !== listingId) {
+        return;
+      }
+      if (
+        typeof parsedValue.stepIndex === "number" &&
+        parsedValue.stepIndex >= 0 &&
+        parsedValue.stepIndex < wizardSteps.length
+      ) {
+        setStepIndex(parsedValue.stepIndex);
+      }
+    } catch {
+      // Ignore invalid resume state and continue with default step.
+    } finally {
+      window.sessionStorage.removeItem(wizardResumeStepStorageKey);
+    }
+  }, [listingId, mode]);
+
+  useEffect(() => {
+    const errorFields = Object.keys(state.fieldErrors ?? {});
+    if (errorFields.length < 1) {
+      return;
+    }
+
+    const firstErrorField = errorFields[0];
+    setStepIndex(mapFieldToWizardStep(firstErrorField));
+  }, [state.fieldErrors]);
+
+  const isLastStep = stepIndex === wizardSteps.length - 1;
+  const canManageImages = Boolean(currentListingId);
+
+  function goNextStep() {
+    setStepIndex((currentStep) =>
+      Math.min(currentStep + 1, wizardSteps.length - 1),
+    );
+  }
+
+  function goPreviousStep() {
+    setStepIndex((currentStep) => Math.max(currentStep - 1, 0));
+  }
+
+  async function createDraftFromBasics(): Promise<void> {
+    const formElement = formRef.current;
+    if (!formElement) {
+      return;
+    }
+
+    const rawFormData = new FormData(formElement);
+    const readValue = (key: string) => {
+      const value = rawFormData.get(key);
+      return typeof value === "string" ? value.trim() : "";
+    };
+
+    const createFormData = new FormData();
+    createFormData.set("csrfToken", csrfToken);
+    createFormData.set("wizardCreate", "1");
+    createFormData.set("title", readValue("title"));
+    createFormData.set("propertyType", readValue("propertyType"));
+    createFormData.set("saleType", readValue("saleType"));
+    createFormData.set("category", readValue("category"));
+
+    setWizardCreateError("");
+    setIsCreatingDraft(true);
+
+    try {
+      const result = await action(
+        initialAgentListingActionState,
+        createFormData,
+      );
+
+      if (result.ok && result.createdId) {
+        setCurrentListingId(result.createdId);
+        setStepIndex(1);
+        if (typeof window !== "undefined") {
+          window.sessionStorage.setItem(
+            wizardResumeStepStorageKey,
+            JSON.stringify({
+              listingId: result.createdId,
+              stepIndex: 1,
+            }),
+          );
+        }
+        router.replace(`/agent/listings/${result.createdId}`);
+        return;
+      }
+
+      setWizardCreateError(result.error || "Unable to create draft listing.");
+    } catch {
+      setWizardCreateError("Unable to create draft listing.");
+    } finally {
+      setIsCreatingDraft(false);
+    }
+  }
+
+  async function handleNextStepClick(): Promise<void> {
+    if (mode === "create" && !currentListingId && stepIndex === 0) {
+      await createDraftFromBasics();
+      return;
+    }
+
+    goNextStep();
+  }
+
+  function getPreviewValues() {
+    const formElement = formRef.current;
+    if (!formElement) {
+      return values;
+    }
+
+    const formData = new FormData(formElement);
+    const valueOf = (key: string) => {
+      const value = formData.get(key);
+      return typeof value === "string" ? value.trim() : "";
+    };
+
+    return {
+      title: valueOf("title"),
+      saleType: valueOf("saleType"),
+      category: valueOf("category"),
+      propertyType: valueOf("propertyType"),
+      town: valueOf("town"),
+      area: valueOf("area"),
+      addressText: valueOf("addressText"),
+      price: valueOf("price"),
+      bedrooms: valueOf("bedrooms"),
+      bathrooms: valueOf("bathrooms"),
+      parking: valueOf("parking"),
+      description: valueOf("description"),
+    };
+  }
+
+  async function applyImageMutation(request: Promise<Response>) {
+    const response = await request;
+    const payload = (await response
+      .json()
+      .catch(() => null)) as ImageMutationResponse | null;
+
+    if (!response.ok || !payload?.ok) {
+      setImageError(payload?.error || "Unable to update photos.");
+      return false;
+    }
+
+    setImageItems(normalizeImages(payload.images));
+    setImageError("");
+    return true;
+  }
+
+  async function handleUploadImages() {
+    if (!canManageImages || !currentListingId) {
+      setImageError("Create the draft first, then upload photos.");
+      return;
+    }
+
+    const files = fileInputRef.current?.files;
+    if (!files || files.length < 1) {
+      setImageError("Choose at least one image to upload.");
+      return;
+    }
+
+    if (files.length > 6) {
+      setImageError("Upload up to 6 images at a time.");
+      return;
+    }
+
+    setIsUploading(true);
+    setImageError("");
+
+    try {
+      const formData = new FormData();
+      Array.from(files).forEach((file) => {
+        formData.append("files", file);
+      });
+
+      const success = await applyImageMutation(
+        fetch(`/api/agent/listings/${currentListingId}/images`, {
+          method: "POST",
+          body: formData,
+          headers: {
+            "x-csrf-token": csrfToken,
+          },
+        }),
+      );
+
+      if (success && fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    } catch {
+      setImageError("Unable to upload images.");
+    } finally {
+      setIsUploading(false);
+    }
+  }
+
+  async function handleDeleteImage(imageId: string) {
+    if (!currentListingId) {
+      return;
+    }
+
+    setActiveImageId(imageId);
+    setImageError("");
+
+    try {
+      await applyImageMutation(
+        fetch(`/api/agent/listings/${currentListingId}/images`, {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            "x-csrf-token": csrfToken,
+          },
+          body: JSON.stringify({ imageId }),
+        }),
+      );
+    } catch {
+      setImageError("Unable to delete image.");
+    } finally {
+      setActiveImageId("");
+    }
+  }
+
+  async function handleMoveImage(index: number, direction: -1 | 1) {
+    if (!currentListingId) {
+      return;
+    }
+
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= imageItems.length) {
+      return;
+    }
+
+    const nextImages = [...imageItems];
+    const [movedImage] = nextImages.splice(index, 1);
+    nextImages.splice(targetIndex, 0, movedImage);
+    const optimisticImages = nextImages.map((image, nextOrder) => ({
+      ...image,
+      sortOrder: nextOrder,
+    }));
+
+    setImageItems(optimisticImages);
+    setImageError("");
+
+    try {
+      const success = await applyImageMutation(
+        fetch(`/api/agent/listings/${currentListingId}/images`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "x-csrf-token": csrfToken,
+          },
+          body: JSON.stringify({
+            orderedIds: optimisticImages.map((image) => image.id),
+          }),
+        }),
+      );
+
+      if (!success) {
+        setImageItems(imageItems);
+      }
+    } catch {
+      setImageItems(imageItems);
+      setImageError("Unable to reorder images.");
+    }
+  }
+
+  const previewValues = getPreviewValues();
 
   return (
-    <form action={formAction} className={`space-y-6 p-5 ${uiCardClass}`}>
-      {listingId && <input type="hidden" name="listingId" value={listingId} />}
+    <form
+      ref={formRef}
+      action={formAction}
+      className={`space-y-5 p-6 ${uiCardClass}`}
+    >
+      {currentListingId ? (
+        <input type="hidden" name="listingId" value={currentListingId} />
+      ) : null}
       <input type="hidden" name="csrfToken" value={csrfToken} />
+      <input type="hidden" name="images" value={imagesInputValue} />
 
-      <section className="grid gap-3 md:grid-cols-2">
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Title</span>
+      <ol className="grid gap-2 sm:grid-cols-6">
+        {wizardSteps.map((wizardStep, index) => {
+          const isActive = stepIndex === index;
+          return (
+            <li
+              key={wizardStep}
+              className={`rounded-xl border px-3 py-2 text-center text-xs font-medium ${
+                isActive
+                  ? "border-[color:var(--ring)] bg-[color:var(--muted)] text-[color:var(--foreground)]"
+                  : "border-[color:var(--border)] text-[color:var(--muted-foreground)]"
+              }`}
+            >
+              {index + 1}. {wizardStep}
+            </li>
+          );
+        })}
+      </ol>
+
+      <section className={stepIndex === 0 ? "space-y-3" : "hidden"}>
+        <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
+          Basics
+        </h3>
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Title</span>
+            <input
+              name="title"
+              defaultValue={values.title}
+              maxLength={120}
+              required
+              className={uiInputClass}
+            />
+            <ErrorText fieldErrors={state.fieldErrors} field="title" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Property type</span>
+            <input
+              name="propertyType"
+              defaultValue={values.propertyType}
+              maxLength={80}
+              required
+              className={uiInputClass}
+            />
+            <ErrorText fieldErrors={state.fieldErrors} field="propertyType" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Sale type</span>
+            <select
+              name="saleType"
+              defaultValue={values.saleType}
+              className={uiInputClass}
+            >
+              {Object.values(SaleType).map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Category</span>
+            <select
+              name="category"
+              defaultValue={values.category}
+              className={uiInputClass}
+            >
+              {Object.values(ListingCategory).map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section className={stepIndex === 1 ? "space-y-3" : "hidden"}>
+        <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
+          Location
+        </h3>
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium">Address</span>
           <input
-            name="title"
-            defaultValue={values.title}
-            maxLength={120}
+            name="addressText"
+            defaultValue={values.addressText}
+            maxLength={180}
             required
             className={uiInputClass}
           />
-          <ErrorText fieldErrors={state.fieldErrors} field="title" />
+          <ErrorText fieldErrors={state.fieldErrors} field="addressText" />
         </label>
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Province</span>
+            <input
+              name="province"
+              defaultValue={values.province}
+              maxLength={80}
+              required
+              className={uiInputClass}
+            />
+            <ErrorText fieldErrors={state.fieldErrors} field="province" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">District</span>
+            <input
+              name="district"
+              defaultValue={values.district}
+              maxLength={80}
+              required
+              className={uiInputClass}
+            />
+            <ErrorText fieldErrors={state.fieldErrors} field="district" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Town</span>
+            <input
+              name="town"
+              defaultValue={values.town}
+              maxLength={80}
+              required
+              className={uiInputClass}
+            />
+            <ErrorText fieldErrors={state.fieldErrors} field="town" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Area</span>
+            <input
+              name="area"
+              defaultValue={values.area}
+              maxLength={80}
+              required
+              className={uiInputClass}
+            />
+            <ErrorText fieldErrors={state.fieldErrors} field="area" />
+          </label>
+        </div>
+      </section>
 
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Price</span>
-          <input
-            type="number"
-            name="price"
-            defaultValue={values.price}
-            min={0}
+      <section className={stepIndex === 2 ? "space-y-3" : "hidden"}>
+        <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
+          Pricing
+        </h3>
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Price</span>
+            <input
+              type="number"
+              name="price"
+              defaultValue={values.price}
+              min={0}
+              required
+              className={uiInputClass}
+            />
+            <ErrorText fieldErrors={state.fieldErrors} field="price" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Erf size (sqm)</span>
+            <input
+              type="number"
+              name="erfSize"
+              defaultValue={values.erfSize}
+              min={0}
+              className={uiInputClass}
+            />
+            <ErrorText fieldErrors={state.fieldErrors} field="erfSize" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Floor size (sqm)</span>
+            <input
+              type="number"
+              name="floorSize"
+              defaultValue={values.floorSize}
+              min={0}
+              className={uiInputClass}
+            />
+            <ErrorText fieldErrors={state.fieldErrors} field="floorSize" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Latitude (optional)</span>
+            <input
+              type="text"
+              name="lat"
+              defaultValue={values.lat}
+              className={uiInputClass}
+            />
+            <ErrorText fieldErrors={state.fieldErrors} field="lat" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Longitude (optional)</span>
+            <input
+              type="text"
+              name="lng"
+              defaultValue={values.lng}
+              className={uiInputClass}
+            />
+            <ErrorText fieldErrors={state.fieldErrors} field="lng" />
+          </label>
+        </div>
+      </section>
+
+      <section className={stepIndex === 3 ? "space-y-3" : "hidden"}>
+        <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
+          Features
+        </h3>
+        <div className="grid gap-3 md:grid-cols-3">
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Bedrooms</span>
+            <input
+              type="number"
+              name="bedrooms"
+              defaultValue={values.bedrooms}
+              min={0}
+              className={uiInputClass}
+            />
+            <ErrorText fieldErrors={state.fieldErrors} field="bedrooms" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Bathrooms</span>
+            <input
+              type="number"
+              name="bathrooms"
+              defaultValue={values.bathrooms}
+              min={0}
+              className={uiInputClass}
+            />
+            <ErrorText fieldErrors={state.fieldErrors} field="bathrooms" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Parking</span>
+            <input
+              type="number"
+              name="parking"
+              defaultValue={values.parking}
+              min={0}
+              className={uiInputClass}
+            />
+            <ErrorText fieldErrors={state.fieldErrors} field="parking" />
+          </label>
+        </div>
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium">Description</span>
+          <textarea
+            name="description"
+            defaultValue={values.description}
+            maxLength={4000}
+            rows={5}
             required
             className={uiInputClass}
           />
-          <ErrorText fieldErrors={state.fieldErrors} field="price" />
+          <ErrorText fieldErrors={state.fieldErrors} field="description" />
         </label>
+      </section>
 
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Sale type</span>
-          <select
-            name="saleType"
-            defaultValue={values.saleType}
-            className={uiInputClass}
+      <section className={stepIndex === 4 ? "space-y-3" : "hidden"}>
+        <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
+          Photos
+        </h3>
+        <p className="text-sm text-[color:var(--muted-foreground)]">
+          Upload JPG/PNG/WEBP images. You can upload up to 12 images per
+          listing.
+        </p>
+        {canManageImages ? null : (
+          <p className={`text-sm ${uiErrorTextClass}`}>
+            Create the draft first to start uploading photos.
+          </p>
+        )}
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="block text-sm">
+            <span className="sr-only">Upload listing photos</span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              disabled={!canManageImages || isUploading}
+              className={uiInputClass}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={handleUploadImages}
+            disabled={!canManageImages || isUploading}
+            className={uiButtonSecondaryClass}
           >
-            {Object.values(SaleType).map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
+            {isUploading ? "Uploading..." : "Upload photos"}
+          </button>
+        </div>
+        {imageError ? (
+          <p className={`text-sm ${uiErrorTextClass}`}>{imageError}</p>
+        ) : null}
+        {imageItems.length < 1 ? (
+          <p className="text-sm text-[color:var(--muted-foreground)]">
+            No photos uploaded yet.
+          </p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {imageItems.map((image, index) => (
+              <li key={image.id} className={`space-y-2 p-3 ${uiCardClass}`}>
+                <div className="relative h-36 overflow-hidden rounded-xl">
+                  <Image
+                    src={toDisplayImageUrl(image.url)}
+                    alt={`Listing photo ${index + 1}`}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleMoveImage(index, -1)}
+                    disabled={index === 0 || activeImageId === image.id}
+                    className={uiButtonSecondaryClass}
+                  >
+                    Up
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleMoveImage(index, 1)}
+                    disabled={
+                      index === imageItems.length - 1 ||
+                      activeImageId === image.id
+                    }
+                    className={uiButtonSecondaryClass}
+                  >
+                    Down
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteImage(image.id)}
+                    disabled={activeImageId === image.id}
+                    className={uiButtonSecondaryClass}
+                  >
+                    {activeImageId === image.id ? "Deleting..." : "Delete"}
+                  </button>
+                </div>
+              </li>
             ))}
-          </select>
-        </label>
-
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Category</span>
-          <select
-            name="category"
-            defaultValue={values.category}
-            className={uiInputClass}
-          >
-            {Object.values(ListingCategory).map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Property type</span>
-          <input
-            name="propertyType"
-            defaultValue={values.propertyType}
-            maxLength={80}
-            required
-            className={uiInputClass}
-          />
-          <ErrorText fieldErrors={state.fieldErrors} field="propertyType" />
-        </label>
+          </ul>
+        )}
       </section>
 
-      <label className="block space-y-1 text-sm">
-        <span className="font-medium">Description</span>
-        <textarea
-          name="description"
-          defaultValue={values.description}
-          maxLength={4000}
-          rows={4}
-          required
-          className={uiInputClass}
-        />
-        <ErrorText fieldErrors={state.fieldErrors} field="description" />
-      </label>
-
-      <section className="grid gap-3 md:grid-cols-5">
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Bedrooms</span>
-          <input
-            type="number"
-            name="bedrooms"
-            defaultValue={values.bedrooms}
-            min={0}
-            className={uiInputClass}
-          />
-          <ErrorText fieldErrors={state.fieldErrors} field="bedrooms" />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Bathrooms</span>
-          <input
-            type="number"
-            name="bathrooms"
-            defaultValue={values.bathrooms}
-            min={0}
-            className={uiInputClass}
-          />
-          <ErrorText fieldErrors={state.fieldErrors} field="bathrooms" />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Parking</span>
-          <input
-            type="number"
-            name="parking"
-            defaultValue={values.parking}
-            min={0}
-            className={uiInputClass}
-          />
-          <ErrorText fieldErrors={state.fieldErrors} field="parking" />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Erf size (sqm)</span>
-          <input
-            type="number"
-            name="erfSize"
-            defaultValue={values.erfSize}
-            min={0}
-            className={uiInputClass}
-          />
-          <ErrorText fieldErrors={state.fieldErrors} field="erfSize" />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Floor size (sqm)</span>
-          <input
-            type="number"
-            name="floorSize"
-            defaultValue={values.floorSize}
-            min={0}
-            className={uiInputClass}
-          />
-          <ErrorText fieldErrors={state.fieldErrors} field="floorSize" />
-        </label>
+      <section className={stepIndex === 5 ? "space-y-3" : "hidden"}>
+        <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
+          Preview
+        </h3>
+        <div className={`space-y-2 p-4 ${uiCardClass}`}>
+          <p className="text-sm">
+            <span className="font-medium">Title:</span>{" "}
+            {previewValues.title || "Not set"}
+          </p>
+          <p className="text-sm">
+            <span className="font-medium">Type:</span>{" "}
+            {previewValues.saleType || "Not set"} /{" "}
+            {previewValues.category || "Not set"}
+          </p>
+          <p className="text-sm">
+            <span className="font-medium">Property:</span>{" "}
+            {previewValues.propertyType || "Not set"}
+          </p>
+          <p className="text-sm">
+            <span className="font-medium">Location:</span>{" "}
+            {[previewValues.town, previewValues.area]
+              .filter(Boolean)
+              .join(", ") || "Not set"}
+          </p>
+          <p className="text-sm">
+            <span className="font-medium">Address:</span>{" "}
+            {previewValues.addressText || "Not set"}
+          </p>
+          <p className="text-sm">
+            <span className="font-medium">Price:</span>{" "}
+            {previewValues.price || "Not set"}
+          </p>
+          <p className="text-sm">
+            <span className="font-medium">Bedrooms/Bathrooms/Parking:</span>{" "}
+            {previewValues.bedrooms || "0"} / {previewValues.bathrooms || "0"} /{" "}
+            {previewValues.parking || "0"}
+          </p>
+          <p className="text-sm">
+            <span className="font-medium">Photos:</span> {imageItems.length}
+          </p>
+          <p className="text-sm text-[color:var(--muted-foreground)]">
+            Save this draft now, then submit for review when all details are
+            complete.
+          </p>
+        </div>
       </section>
 
-      <label className="block space-y-1 text-sm">
-        <span className="font-medium">Address</span>
-        <input
-          name="addressText"
-          defaultValue={values.addressText}
-          maxLength={180}
-          required
-          className={uiInputClass}
-        />
-        <ErrorText fieldErrors={state.fieldErrors} field="addressText" />
-      </label>
-
-      <section className="grid gap-3 md:grid-cols-2">
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Latitude</span>
-          <input
-            type="text"
-            name="lat"
-            defaultValue={values.lat}
-            className={uiInputClass}
-          />
-          <ErrorText fieldErrors={state.fieldErrors} field="lat" />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Longitude</span>
-          <input
-            type="text"
-            name="lng"
-            defaultValue={values.lng}
-            className={uiInputClass}
-          />
-          <ErrorText fieldErrors={state.fieldErrors} field="lng" />
-        </label>
-      </section>
-
-      <label className="block space-y-1 text-sm">
-        <span className="font-medium">Images (comma or newline separated)</span>
-        <textarea
-          name="images"
-          defaultValue={values.images}
-          rows={3}
-          className={uiInputClass}
-        />
-        <ErrorText fieldErrors={state.fieldErrors} field="images" />
-      </label>
-
-      <section className="grid gap-3 md:grid-cols-2">
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Province</span>
-          <input
-            name="province"
-            defaultValue={values.province}
-            maxLength={80}
-            required
-            className={uiInputClass}
-          />
-          <ErrorText fieldErrors={state.fieldErrors} field="province" />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">District</span>
-          <input
-            name="district"
-            defaultValue={values.district}
-            maxLength={80}
-            required
-            className={uiInputClass}
-          />
-          <ErrorText fieldErrors={state.fieldErrors} field="district" />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Town</span>
-          <input
-            name="town"
-            defaultValue={values.town}
-            maxLength={80}
-            required
-            className={uiInputClass}
-          />
-          <ErrorText fieldErrors={state.fieldErrors} field="town" />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Area</span>
-          <input
-            name="area"
-            defaultValue={values.area}
-            maxLength={80}
-            required
-            className={uiInputClass}
-          />
-          <ErrorText fieldErrors={state.fieldErrors} field="area" />
-        </label>
-      </section>
-
-      {state.error && (
+      {state.error ? (
         <p className={`text-sm ${uiErrorTextClass}`}>{state.error}</p>
-      )}
-      {state.ok && state.message && (
+      ) : null}
+      {wizardCreateError ? (
+        <p className={`text-sm ${uiErrorTextClass}`}>{wizardCreateError}</p>
+      ) : null}
+      {state.ok && state.message ? (
         <p className="text-sm text-[color:var(--accent-foreground)]">
           {state.message}
         </p>
-      )}
+      ) : null}
 
-      <button
-        type="submit"
-        disabled={isPending}
-        className={uiButtonPrimaryClass}
-      >
-        {isPending
-          ? "Saving..."
-          : mode === "create"
-            ? "Create draft"
-            : "Save draft"}
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={goPreviousStep}
+          disabled={stepIndex === 0 || isPending || isCreatingDraft}
+          className={uiButtonSecondaryClass}
+        >
+          Back
+        </button>
+        {!isLastStep ? (
+          <button
+            type="button"
+            onClick={handleNextStepClick}
+            disabled={isPending || isCreatingDraft}
+            className={uiButtonPrimaryClass}
+          >
+            {isCreatingDraft ? "Creating..." : "Next"}
+          </button>
+        ) : (
+          <button
+            type="submit"
+            disabled={isPending || isCreatingDraft}
+            className={uiButtonPrimaryClass}
+          >
+            {isPending
+              ? "Saving..."
+              : mode === "create"
+                ? "Create draft"
+                : "Save draft"}
+          </button>
+        )}
+      </div>
     </form>
   );
 }

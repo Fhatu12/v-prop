@@ -10,6 +10,7 @@ import {
   createAgentListing,
   deleteAgentDraftListing,
   initialAgentListingActionState,
+  parseAgentListingDraftForm,
   parseAgentListingForm,
   submitAgentListingForReview,
   updateAgentDraftListing,
@@ -32,6 +33,9 @@ export async function createAgentListingAction(
   _previousState: AgentListingActionState,
   formData: FormData,
 ): Promise<AgentListingActionState> {
+  const hasListingIdContext = Boolean(getListingId(formData));
+  const isWizardCreate =
+    formData.get("wizardCreate") === "1" || !hasListingIdContext;
   const user = await getAuthenticatedAgentUser();
   if (!user) {
     return getUnauthorizedState();
@@ -40,7 +44,9 @@ export async function createAgentListingAction(
     return getUnauthorizedState();
   }
 
-  const { input, fieldErrors } = parseAgentListingForm(formData);
+  const { input, fieldErrors } = isWizardCreate
+    ? parseAgentListingDraftForm(formData)
+    : parseAgentListingForm(formData);
   if (!input) {
     return {
       ...initialAgentListingActionState,
@@ -53,6 +59,15 @@ export async function createAgentListingAction(
     const listing = await createAgentListing(user.agentId, input);
     revalidatePath("/agent");
     revalidatePath("/agent/listings");
+    if (isWizardCreate) {
+      return {
+        ok: true,
+        createdId: listing.id,
+        message: "Draft listing created.",
+        fieldErrors: {},
+      };
+    }
+
     redirect(`/agent/listings/${listing.id}`);
   } catch {
     return {
@@ -164,7 +179,14 @@ export async function submitAgentListingForReviewAction(
   }
 
   try {
-    await submitAgentListingForReview(user.agentId, listingId);
+    const submitted = await submitAgentListingForReview(
+      user.agentId,
+      listingId,
+    );
+    if (!submitted) {
+      redirect(`/agent/listings/${listingId}?error=images_required`);
+    }
+
     revalidatePath("/agent");
     revalidatePath("/agent/listings");
     revalidatePath(`/agent/listings/${listingId}`);

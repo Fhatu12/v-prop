@@ -17,11 +17,15 @@ import {
   ensureAgentCsrfCookie,
   getAuthenticatedAgentUser,
 } from "@/lib/agent-auth-server";
+import { getImageUrls } from "@/lib/format";
 import { mapListingToAgentFormValues } from "@/lib/agent-listings";
 import { prisma } from "@/lib/prisma";
 
 type PageProps = {
   params: Promise<{ id: string }> | { id: string };
+  searchParams?:
+    | Promise<Record<string, string | string[] | undefined>>
+    | Record<string, string | string[] | undefined>;
 };
 
 export const metadata: Metadata = {
@@ -29,20 +33,42 @@ export const metadata: Metadata = {
   description: "Edit your own draft listing and submit for review.",
 };
 
-export default async function AgentEditListingPage({ params }: PageProps) {
+function getSingleSearchParam(
+  value: string | string[] | undefined,
+): string | undefined {
+  if (Array.isArray(value)) {
+    return value[0];
+  }
+
+  return value;
+}
+
+export default async function AgentEditListingPage({
+  params,
+  searchParams,
+}: PageProps) {
   const user = await getAuthenticatedAgentUser();
   if (!user) {
     redirect("/agent/login");
   }
 
   const { id } = await params;
-  const listing = await prisma.listing.findFirst({
+  const resolvedSearchParams = searchParams ? await searchParams : {};
+  let listing = await prisma.listing.findFirst({
     where: {
       id,
       agentId: user.agentId,
     },
     include: {
       location: true,
+      listingImages: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: {
+          id: true,
+          url: true,
+          sortOrder: true,
+        },
+      },
     },
   });
 
@@ -50,9 +76,47 @@ export default async function AgentEditListingPage({ params }: PageProps) {
     notFound();
   }
 
+  if (listing.status === "DRAFT" && listing.listingImages.length < 1) {
+    const legacyImageUrls = getImageUrls(listing.images);
+    if (legacyImageUrls.length > 0) {
+      await prisma.listingImage.createMany({
+        data: legacyImageUrls.map((url, index) => ({
+          listingId: id,
+          url,
+          sortOrder: index,
+        })),
+      });
+      listing = await prisma.listing.findFirst({
+        where: {
+          id,
+          agentId: user.agentId,
+        },
+        include: {
+          location: true,
+          listingImages: {
+            orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+            select: {
+              id: true,
+              url: true,
+              sortOrder: true,
+            },
+          },
+        },
+      });
+      if (!listing) {
+        notFound();
+      }
+    }
+  }
+
   const csrfToken = await ensureAgentCsrfCookie();
   const formValues = mapListingToAgentFormValues(listing);
   const isDraft = listing.status === "DRAFT";
+  const submissionErrorCode = getSingleSearchParam(resolvedSearchParams.error);
+  const submissionError =
+    submissionErrorCode === "images_required"
+      ? "Add at least 3 photos before submitting for review."
+      : undefined;
 
   return (
     <section className="space-y-4">
@@ -62,12 +126,18 @@ export default async function AgentEditListingPage({ params }: PageProps) {
 
       {isDraft ? (
         <>
+          {submissionError ? (
+            <p className="text-sm text-[color:var(--danger)]">
+              {submissionError}
+            </p>
+          ) : null}
           <AgentListingForm
             mode="edit"
             listingId={listing.id}
             csrfToken={csrfToken}
             values={formValues}
             action={updateAgentListingAction}
+            initialImages={listing.listingImages}
           />
 
           <section

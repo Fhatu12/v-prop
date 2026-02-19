@@ -90,6 +90,7 @@ function getSeedListingImages(
 
 async function main() {
   await prisma.lead.deleteMany();
+  await prisma.listingImage.deleteMany();
   await prisma.listing.deleteMany();
   await prisma.development.deleteMany();
   await prisma.agent.deleteMany();
@@ -504,8 +505,9 @@ async function main() {
   ];
 
   await Promise.all(
-    listings.map((listing, listingIndex) =>
-      prisma.listing.create({
+    listings.map((listing, listingIndex) => {
+      const seededImages = getSeedListingImages(listing.category, listingIndex);
+      return prisma.listing.create({
         data: {
           title: listing.title,
           description: listing.description,
@@ -521,7 +523,13 @@ async function main() {
           addressText: listing.addressText,
           lat: listing.lat,
           lng: listing.lng,
-          images: getSeedListingImages(listing.category, listingIndex),
+          images: seededImages,
+          listingImages: {
+            create: seededImages.map((url, index) => ({
+              url,
+              sortOrder: index,
+            })),
+          },
           featured: listing.featured ?? false,
           publishedAt:
             listing.publishedAt !== undefined
@@ -533,8 +541,8 @@ async function main() {
           locationId: locationByKey[listing.locationKey].id,
           agentId: agentByKey[listing.agentKey].id,
         },
-      }),
-    ),
+      });
+    }),
   );
 
   await prisma.development.createMany({

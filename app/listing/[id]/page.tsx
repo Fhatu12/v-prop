@@ -28,6 +28,9 @@ async function getListingDetails(id: string) {
     include: {
       location: true,
       agent: true,
+      listingImages: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      },
     },
   });
 }
@@ -86,7 +89,11 @@ export default async function ListingDetailsPage({ params }: PageProps) {
     notFound();
   }
 
-  const imageUrls = getImageUrls(listing.images).map((imageUrl) =>
+  const rawImageUrls =
+    listing.listingImages.length > 0
+      ? listing.listingImages.map((image) => image.url)
+      : getImageUrls(listing.images);
+  const imageUrls = rawImageUrls.map((imageUrl) =>
     toDisplayImageUrl(imageUrl, listing.category),
   );
   const galleryFallbackImage = toDisplayImageUrl(null, listing.category);

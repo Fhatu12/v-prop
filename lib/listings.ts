@@ -266,6 +266,9 @@ export async function getListingResults(
     include: {
       location: true,
       agent: true,
+      listingImages: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      },
     },
     orderBy: mapSortToOrder(filters.sort),
     skip: (page - 1) * pageSize,
