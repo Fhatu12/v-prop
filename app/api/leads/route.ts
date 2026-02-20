@@ -174,7 +174,10 @@ export async function POST(request: NextRequest) {
     if (!rateLimitResult.allowed) {
       logLeadFailure("ip_rate_limited", 429);
       return NextResponse.json(
-        { ok: false, error: "Too many requests" },
+        {
+          ok: false,
+          error: "Too many requests. Please try again in a few minutes.",
+        },
         {
           status: 429,
           headers: {
@@ -216,7 +219,11 @@ export async function POST(request: NextRequest) {
     if (existingLead) {
       logLeadFailure("listing_phone_throttled", 429);
       return NextResponse.json(
-        { ok: false, error: "Too many requests" },
+        {
+          ok: false,
+          error:
+            "Duplicate enquiry detected. Please wait 5 minutes before trying again.",
+        },
         { status: 429 },
       );
     }

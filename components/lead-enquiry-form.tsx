@@ -63,6 +63,25 @@ export function LeadEnquiryForm({
         body: JSON.stringify(payload),
       });
 
+      if (!response.ok) {
+        let errorFromBody = "";
+        try {
+          const errorData = (await response.json()) as { error?: string };
+          if (typeof errorData?.error === "string") {
+            errorFromBody = errorData.error;
+          }
+        } catch {
+          // Ignore parse errors and use status fallback below.
+        }
+
+        setStatus("error");
+        setErrorMessage(
+          errorFromBody ||
+            `Request failed: ${response.status} ${response.statusText}`,
+        );
+        return;
+      }
+
       const data = (await response.json()) as { ok?: boolean; error?: string };
       if (data.ok) {
         event.currentTarget.reset();
