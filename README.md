@@ -12,10 +12,15 @@ ADMIN_PASSWORD="your-dev-admin-password"
 AGENT_COOKIE_SIGNING_KEY="change-me-for-dev"
 SEED_AGENT_EMAIL=""
 SEED_AGENT_PASSWORD=""
+GUIDE_AGENT_EMAIL=""
+GUIDE_AGENT_PASSWORD=""
 EMAIL_MODE="log"
 EMAIL_FROM="no-reply@v-property.co.za"
 RESEND_API_KEY=""
 EMAIL_ADMIN_TO=""
+STRIPE_SECRET_KEY=""
+STRIPE_WEBHOOK_SECRET=""
+STRIPE_PRICE_ID_BASIC=""
 ```
 
 `SEED_AGENT_EMAIL` and `SEED_AGENT_PASSWORD` are optional. If both are set,
@@ -33,6 +38,18 @@ The development fallback key is for local/dev/test use only.
   - `EMAIL_FROM`
   - `RESEND_API_KEY`
 - `EMAIL_ADMIN_TO` is used for general enquiries (no `listingId`).
+
+### Stripe subscriptions
+
+- Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_PRICE_ID_BASIC` in `.env.local`.
+- `STRIPE_PRICE_ID_BASIC` should match your Stripe recurring price for the BASIC plan.
+- If `STRIPE_PRICE_ID_BASIC` is not set, seeding uses `price_placeholder_basic` so billing checkout is disabled until configured.
+
+Optional local webhook forwarding with Stripe CLI:
+
+```bash
+stripe listen --forward-to localhost:3000/api/webhooks/stripe
+```
 
 ### Local dev database (SQLite)
 
@@ -67,6 +84,41 @@ npm run prisma:seed
 npm run dev
 ```
 
+## Seller's Guide screenshots
+
+For screenshot automation, set these in `.env.local`:
+
+- `GUIDE_AGENT_EMAIL`
+- `GUIDE_AGENT_PASSWORD`
+- `ADMIN_PASSWORD` (optional; not used by the current capture script)
+
+Run in two terminals:
+
+```bash
+# terminal 1
+npm run dev
+
+# terminal 2
+npm run screenshots:guide
+```
+
+Screenshots are written to `docs/guide-images/YYYY-MM-DD/`.
+
+## Generate Seller's Guide PDF
+
+```bash
+npm run sellers-guide:pdf
+```
+
+- Output: `docs/SELLERS_GUIDE.pdf`
+- If `reportlab` is missing, install it with:
+
+```bash
+pip install reportlab
+```
+
+- On Windows, if `python` is not available, use `py scripts/exportSellersGuidePdf.py`.
+
 ## Admin (dev-only)
 
 - URL: `/admin/login`
@@ -83,6 +135,9 @@ Set these environment variables in Vercel Project Settings:
 - `EMAIL_FROM`
 - `RESEND_API_KEY`
 - `EMAIL_ADMIN_TO`
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOK_SECRET`
+- `STRIPE_PRICE_ID_BASIC`
 
 ### Prisma migration strategy
 

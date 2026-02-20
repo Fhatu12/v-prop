@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint .",
     "format": "prettier --write .",
+    "screenshots:guide": "tsx scripts/screenshots.ts",
+    "sellers-guide:pdf": "python scripts/exportSellersGuidePdf.py || py scripts/exportSellersGuidePdf.py",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev --name init",
     "prisma:seed": "prisma db seed"
@@ -21,6 +23,7 @@
     "react-dom": "19.2.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.58.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
