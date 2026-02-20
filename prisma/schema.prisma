@@ -29,6 +29,20 @@ enum ListingStatus {
   REJECTED
 }
 
+enum ActorType {
+  ADMIN
+  AGENT
+  SYSTEM
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  PAST_DUE
+  UNPAID
+  TRIALING
+}
+
 model Location {
   id        String    @id @default(cuid())
   province  String
@@ -52,6 +66,7 @@ model Agent {
   createdAt  DateTime  @default(now())
   listings   Listing[]
   user       AgentUser?
+  subscription Subscription?
 }
 
 model AgentUser {
@@ -154,4 +169,68 @@ model Lead {
   listing   Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
 
   @@index([listingId, createdAt])
+}
+
+model AuditLog {
+  id         String    @id @default(cuid())
+  createdAt  DateTime  @default(now())
+  actorType  ActorType
+  actorId    String?
+  actorEmail String?
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  metadata   Json?
+  ip         String?
+
+  @@index([createdAt])
+  @@index([action, createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@index([actorType, createdAt])
+}
+
+model SubscriptionPlan {
+  id            String         @id @default(cuid())
+  tier          String         @unique
+  name          String
+  priceCents    Int
+  stripePriceId String         @unique
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  agentId              String             @unique
+  planId               String
+  stripeCustomerId     String             @unique
+  stripeSubscriptionId String?            @unique
+  status               SubscriptionStatus @default(UNPAID)
+  currentPeriodStart   DateTime?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  agent                Agent              @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  plan                 SubscriptionPlan   @relation(fields: [planId], references: [id])
+  paymentEvents        PaymentEvent[]
+
+  @@index([status, currentPeriodEnd])
+}
+
+model PaymentEvent {
+  id           String        @id @default(cuid())
+  stripeEventId String       @unique
+  eventType    String
+  payload      Json
+  processed    Boolean       @default(false)
+  subscriptionId String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([eventType, createdAt])
+  @@index([processed, createdAt])
 }

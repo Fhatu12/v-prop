@@ -20,6 +20,7 @@ import {
 import { getImageUrls } from "@/lib/format";
 import { mapListingToAgentFormValues } from "@/lib/agent-listings";
 import { prisma } from "@/lib/prisma";
+import { isAgentSubscriptionActive } from "@/lib/subscription";
 
 type PageProps = {
   params: Promise<{ id: string }> | { id: string };
@@ -133,7 +134,11 @@ export default async function AgentEditListingPage({
   const submissionError =
     submissionErrorCode === "images_required"
       ? "Add at least 3 photos before submitting for review."
-      : undefined;
+      : submissionErrorCode === "subscription_required"
+        ? "Active subscription required to submit listing for review."
+        : undefined;
+  const subscriptionActive = await isAgentSubscriptionActive(user.agentId);
+  const canSubmitForReview = isDraft && subscriptionActive;
 
   return (
     <section className="space-y-4">
@@ -185,10 +190,25 @@ export default async function AgentEditListingPage({
             <form action={submitAgentListingForReviewAction}>
               <input type="hidden" name="listingId" value={listing.id} />
               <input type="hidden" name="csrfToken" value={csrfToken} />
-              <button type="submit" className={uiButtonPrimaryClass}>
+              <button
+                type="submit"
+                className={uiButtonPrimaryClass}
+                disabled={!canSubmitForReview}
+              >
                 Submit for review
               </button>
             </form>
+            {!subscriptionActive ? (
+              <p className="text-sm text-[color:var(--muted-foreground)]">
+                Activate billing before submitting.{" "}
+                <Link
+                  href="/agent/subscription"
+                  className="text-[color:var(--primary)] underline"
+                >
+                  Manage subscription
+                </Link>
+              </p>
+            ) : null}
             <form action={deleteAgentListingAction}>
               <input type="hidden" name="listingId" value={listing.id} />
               <input type="hidden" name="csrfToken" value={csrfToken} />

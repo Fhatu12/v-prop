@@ -27,6 +27,9 @@ export default function AdminProtectedLayout({
           <Link href="/admin/review" className={uiButtonSecondaryClass}>
             Review Queue
           </Link>
+          <Link href="/admin/audit" className={uiButtonSecondaryClass}>
+            Audit Log
+          </Link>
           <form action={logoutAdminAction}>
             <button type="submit" className={uiButtonSecondaryClass}>
               Logout

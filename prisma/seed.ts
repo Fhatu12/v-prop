@@ -89,6 +89,9 @@ function getSeedListingImages(
 }
 
 async function main() {
+  await prisma.paymentEvent.deleteMany();
+  await prisma.subscription.deleteMany();
+  await prisma.subscriptionPlan.deleteMany();
   await prisma.lead.deleteMany();
   await prisma.listingImage.deleteMany();
   await prisma.listing.deleteMany();
@@ -187,6 +190,18 @@ async function main() {
   const agentByKey = Object.fromEntries(
     agents.map((agent) => [agent.email.split("@")[0], agent]),
   );
+
+  const stripePriceIdBasic =
+    (process.env.STRIPE_PRICE_ID_BASIC || "").trim() ||
+    "price_placeholder_basic";
+  await prisma.subscriptionPlan.create({
+    data: {
+      tier: "BASIC",
+      name: "Basic",
+      priceCents: 9900,
+      stripePriceId: stripePriceIdBasic,
+    },
+  });
 
   const seedAgentEmail = (process.env.SEED_AGENT_EMAIL || "")
     .trim()

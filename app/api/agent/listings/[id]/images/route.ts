@@ -5,6 +5,7 @@ import {
   getAuthenticatedAgentUser,
   verifyAgentCsrfTokenValue,
 } from "@/lib/agent-auth-server";
+import { writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { listingImageStorage } from "@/lib/storage";
 
@@ -57,10 +58,35 @@ function getCsrfHeaderToken(request: Request): string {
   return token ? token.trim() : "";
 }
 
+function getRequestIp(request: Request): string | undefined {
+  const xForwardedFor = request.headers.get("x-forwarded-for");
+  if (xForwardedFor) {
+    const forwardedIp = xForwardedFor.split(",")[0]?.trim();
+    if (forwardedIp) {
+      return forwardedIp;
+    }
+  }
+
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) {
+    return realIp;
+  }
+
+  return undefined;
+}
+
 async function getAuthorizedDraftListingId(
   request: Request,
   context: RouteContext,
-): Promise<{ listingId: string } | NextResponse> {
+): Promise<
+  | {
+      listingId: string;
+      actorId: string;
+      actorEmail: string;
+      ip?: string;
+    }
+  | NextResponse
+> {
   const user = await getAuthenticatedAgentUser();
   if (!user) {
     return jsonError(401, "Unauthorized");
@@ -94,6 +120,9 @@ async function getAuthorizedDraftListingId(
 
   return {
     listingId: listing.id,
+    actorId: user.agentId,
+    actorEmail: user.email,
+    ip: getRequestIp(request),
   };
 }
 
@@ -157,7 +186,7 @@ export async function POST(request: Request, context: RouteContext) {
     return authorization;
   }
 
-  const { listingId } = authorization;
+  const { listingId, actorId, actorEmail, ip } = authorization;
   const formData = await request.formData();
   const files = formData
     .getAll("files")
@@ -235,6 +264,21 @@ export async function POST(request: Request, context: RouteContext) {
     revalidatePath(`/agent/listings/${listingId}`);
     revalidatePath(`/listing/${listingId}`);
 
+    await writeAuditLog({
+      actorType: "AGENT",
+      actorId,
+      actorEmail,
+      action: "LISTING_IMAGES_UPLOAD",
+      entityType: "LISTING",
+      entityId: listingId,
+      summary: `Agent uploaded ${uploadedImageUrls.length} image(s) to listing ${listingId}.`,
+      metadata: {
+        uploadedCount: uploadedImageUrls.length,
+        totalImageCount: images.length,
+      },
+      ip,
+    });
+
     return NextResponse.json({
       ok: true,
       images,
@@ -260,7 +304,7 @@ export async function DELETE(request: Request, context: RouteContext) {
     return authorization;
   }
 
-  const { listingId } = authorization;
+  const { listingId, actorId, actorEmail, ip } = authorization;
   const body = (await request.json().catch(() => null)) as {
     imageId?: unknown;
   } | null;
@@ -301,6 +345,21 @@ export async function DELETE(request: Request, context: RouteContext) {
     revalidatePath(`/agent/listings/${listingId}`);
     revalidatePath(`/listing/${listingId}`);
 
+    await writeAuditLog({
+      actorType: "AGENT",
+      actorId,
+      actorEmail,
+      action: "LISTING_IMAGES_DELETE",
+      entityType: "LISTING",
+      entityId: listingId,
+      summary: `Agent deleted an image from listing ${listingId}.`,
+      metadata: {
+        imageId: image.id,
+        totalImageCount: images.length,
+      },
+      ip,
+    });
+
     return NextResponse.json({
       ok: true,
       images,
@@ -316,7 +375,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     return authorization;
   }
 
-  const { listingId } = authorization;
+  const { listingId, actorId, actorEmail, ip } = authorization;
   const body = (await request.json().catch(() => null)) as {
     orderedIds?: unknown;
   } | null;
@@ -362,6 +421,20 @@ export async function PATCH(request: Request, context: RouteContext) {
     revalidatePath("/agent/listings");
     revalidatePath(`/agent/listings/${listingId}`);
     revalidatePath(`/listing/${listingId}`);
+
+    await writeAuditLog({
+      actorType: "AGENT",
+      actorId,
+      actorEmail,
+      action: "LISTING_IMAGES_REORDER",
+      entityType: "LISTING",
+      entityId: listingId,
+      summary: `Agent reordered images for listing ${listingId}.`,
+      metadata: {
+        totalImageCount: images.length,
+      },
+      ip,
+    });
 
     return NextResponse.json({
       ok: true,

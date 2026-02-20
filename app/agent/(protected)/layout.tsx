@@ -38,6 +38,9 @@ export default async function AgentProtectedLayout({
           <Link href="/agent/listings" className={uiButtonSecondaryClass}>
             Listings
           </Link>
+          <Link href="/agent/subscription" className={uiButtonSecondaryClass}>
+            Subscription
+          </Link>
           <form action={logoutAgentAction}>
             <input type="hidden" name="csrfToken" value={csrfToken} />
             <button type="submit" className={uiButtonSecondaryClass}>

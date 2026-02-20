@@ -16,9 +16,11 @@ import {
   updateAgentDraftListing,
   type AgentListingActionState,
 } from "@/lib/agent-listings";
+import { writeAuditLog } from "@/lib/audit";
 import { sendEmail } from "@/lib/email";
 import { listingSubmitted } from "@/lib/email-templates";
 import { prisma } from "@/lib/prisma";
+import { isAgentSubscriptionActive } from "@/lib/subscription";
 
 function getUnauthorizedState(): AgentListingActionState {
   return {
@@ -60,6 +62,18 @@ export async function createAgentListingAction(
 
   try {
     const listing = await createAgentListing(user.agentId, input);
+    await writeAuditLog({
+      actorType: "AGENT",
+      actorId: user.agentId,
+      actorEmail: user.email,
+      action: "LISTING_CREATE",
+      entityType: "LISTING",
+      entityId: listing.id,
+      summary: `Agent created listing draft "${listing.title}".`,
+      metadata: {
+        status: listing.status,
+      },
+    });
     revalidatePath("/agent");
     revalidatePath("/agent/listings");
     if (isWizardCreate) {
@@ -122,6 +136,19 @@ export async function updateAgentListingAction(
       };
     }
 
+    await writeAuditLog({
+      actorType: "AGENT",
+      actorId: user.agentId,
+      actorEmail: user.email,
+      action: "LISTING_EDIT",
+      entityType: "LISTING",
+      entityId: listingId,
+      summary: `Agent edited draft listing ${listingId}.`,
+      metadata: {
+        status: "DRAFT",
+      },
+    });
+
     revalidatePath("/agent");
     revalidatePath("/agent/listings");
     revalidatePath(`/agent/listings/${listingId}`);
@@ -155,7 +182,18 @@ export async function deleteAgentListingAction(
   }
 
   try {
-    await deleteAgentDraftListing(user.agentId, listingId);
+    const deleted = await deleteAgentDraftListing(user.agentId, listingId);
+    if (deleted) {
+      await writeAuditLog({
+        actorType: "AGENT",
+        actorId: user.agentId,
+        actorEmail: user.email,
+        action: "LISTING_DELETE",
+        entityType: "LISTING",
+        entityId: listingId,
+        summary: `Agent deleted draft listing ${listingId}.`,
+      });
+    }
     revalidatePath("/agent");
     revalidatePath("/agent/listings");
   } catch {
@@ -181,6 +219,11 @@ export async function submitAgentListingForReviewAction(
     redirect("/agent/listings");
   }
 
+  const hasActiveSubscription = await isAgentSubscriptionActive(user.agentId);
+  if (!hasActiveSubscription) {
+    redirect("/agent/subscription?error=subscription_required");
+  }
+
   try {
     const submitted = await submitAgentListingForReview(
       user.agentId,
@@ -189,6 +232,20 @@ export async function submitAgentListingForReviewAction(
     if (!submitted) {
       redirect(`/agent/listings/${listingId}?error=images_required`);
     }
+
+    await writeAuditLog({
+      actorType: "AGENT",
+      actorId: user.agentId,
+      actorEmail: user.email,
+      action: "LISTING_SUBMIT",
+      entityType: "LISTING",
+      entityId: listingId,
+      summary: `Agent submitted listing ${listingId} for review.`,
+      metadata: {
+        fromStatus: "DRAFT",
+        toStatus: "PENDING_REVIEW",
+      },
+    });
 
     const submittedListing = await prisma.listing.findFirst({
       where: {

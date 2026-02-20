@@ -2,11 +2,14 @@
 
 import { ListingStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { adminSessionCookieName } from "@/lib/admin-auth";
 import {
   isAdminAuthenticated,
   verifyAdminCsrfToken,
 } from "@/lib/admin-auth-server";
+import { writeAuditLog } from "@/lib/audit";
 import { sendEmail } from "@/lib/email";
 import {
   listingApproved,
@@ -29,6 +32,12 @@ function getUnauthorizedState(): AdminListingActionState {
     ...initialAdminListingActionState,
     error: "Unauthorized.",
   };
+}
+
+async function getAdminActorId(): Promise<string | undefined> {
+  const cookieStore = await cookies();
+  const sessionToken = cookieStore.get(adminSessionCookieName)?.value?.trim();
+  return sessionToken ? sessionToken.slice(0, 40) : undefined;
 }
 
 function getStatusTransitionTemplate(input: {
@@ -152,44 +161,62 @@ export async function updateAdminListingAction(
     await updateAdminListing(listingId, input);
 
     if (previousStatus && previousStatus !== input.status) {
-      try {
-        const updatedListing = await prisma.listing.findUnique({
-          where: {
-            id: listingId,
-          },
-          select: {
-            status: true,
-            title: true,
-            reviewNote: true,
-            publishedAt: true,
-            agent: {
-              select: {
-                email: true,
-              },
+      const updatedListing = await prisma.listing.findUnique({
+        where: {
+          id: listingId,
+        },
+        select: {
+          status: true,
+          title: true,
+          reviewNote: true,
+          publishedAt: true,
+          agent: {
+            select: {
+              id: true,
+              email: true,
             },
           },
+        },
+      });
+
+      const adminActorId = await getAdminActorId();
+      await writeAuditLog({
+        actorType: "ADMIN",
+        actorId: adminActorId,
+        action: "LISTING_STATUS_CHANGE",
+        entityType: "LISTING",
+        entityId: listingId,
+        summary: `Admin changed listing status ${previousStatus} -> ${input.status}.`,
+        metadata: {
+          listingId,
+          agentId: updatedListing?.agent.id || null,
+          fromStatus: previousStatus,
+          toStatus: input.status,
+        },
+      });
+
+      if (updatedListing?.agent.email) {
+        const template = getStatusTransitionTemplate({
+          previousStatus,
+          currentStatus: updatedListing.status,
+          listingTitle: updatedListing.title,
+          listingId,
+          reviewNote: updatedListing.reviewNote,
+          publishedAt: updatedListing.publishedAt,
         });
-        if (updatedListing?.agent.email) {
-          const template = getStatusTransitionTemplate({
-            previousStatus,
-            currentStatus: updatedListing.status,
-            listingTitle: updatedListing.title,
-            listingId,
-            reviewNote: updatedListing.reviewNote,
-            publishedAt: updatedListing.publishedAt,
-          });
-          if (template) {
+        if (template) {
+          try {
             await sendEmail({
               to: updatedListing.agent.email,
               subject: template.subject,
               text: template.text,
             });
+          } catch {
+            console.error(
+              `[email] failed event=admin_status_update listingId=${listingId}`,
+            );
           }
         }
-      } catch {
-        console.error(
-          `[email] failed event=admin_status_update listingId=${listingId}`,
-        );
       }
     }
 

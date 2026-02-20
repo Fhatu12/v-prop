@@ -2,11 +2,14 @@
 
 import { ListingStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { adminSessionCookieName } from "@/lib/admin-auth";
 import {
   isAdminAuthenticated,
   verifyAdminCsrfToken,
 } from "@/lib/admin-auth-server";
+import { writeAuditLog } from "@/lib/audit";
 import { sendEmail } from "@/lib/email";
 import {
   listingApproved,
@@ -49,6 +52,54 @@ async function guardAdminAction(formData: FormData): Promise<void> {
   if (!(await verifyAdminCsrfToken(formData))) {
     redirect("/admin/review?error=unauthorized");
   }
+}
+
+async function getAdminActorId(): Promise<string | undefined> {
+  const cookieStore = await cookies();
+  const sessionToken = cookieStore.get(adminSessionCookieName)?.value?.trim();
+  return sessionToken ? sessionToken.slice(0, 40) : undefined;
+}
+
+async function writeReviewAuditLog(params: {
+  listingId: string;
+  action:
+    | "LISTING_APPROVE"
+    | "LISTING_REQUEST_CHANGES"
+    | "LISTING_REJECT"
+    | "LISTING_STATUS_CHANGE";
+  summaryPrefix: string;
+  toStatus: ListingStatus;
+  reviewNote?: string;
+}): Promise<void> {
+  const [adminActorId, listing] = await Promise.all([
+    getAdminActorId(),
+    prisma.listing.findUnique({
+      where: {
+        id: params.listingId,
+      },
+      select: {
+        title: true,
+        agentId: true,
+      },
+    }),
+  ]);
+
+  await writeAuditLog({
+    actorType: "ADMIN",
+    actorId: adminActorId,
+    action: params.action,
+    entityType: "LISTING",
+    entityId: params.listingId,
+    summary: listing
+      ? `${params.summaryPrefix} "${listing.title}".`
+      : `${params.summaryPrefix} listing ${params.listingId}.`,
+    metadata: {
+      listingId: params.listingId,
+      agentId: listing?.agentId || null,
+      toStatus: params.toStatus,
+      reviewNoteLength: params.reviewNote?.length ?? 0,
+    },
+  });
 }
 
 async function notifyReviewOutcome(params: {
@@ -136,6 +187,12 @@ export async function approvePublishListing(formData: FormData): Promise<void> {
       listingId,
       action: "approved",
     });
+    await writeReviewAuditLog({
+      listingId,
+      action: "LISTING_APPROVE",
+      summaryPrefix: "Admin approved listing",
+      toStatus: ListingStatus.ACTIVE,
+    });
 
     revalidateListingPaths(listingId);
     redirect("/admin/review?success=approved");
@@ -183,6 +240,13 @@ export async function requestChangesListing(formData: FormData): Promise<void> {
       action: "requested_changes",
       reviewNote,
     });
+    await writeReviewAuditLog({
+      listingId,
+      action: "LISTING_REQUEST_CHANGES",
+      summaryPrefix: "Admin requested changes for listing",
+      toStatus: ListingStatus.DRAFT,
+      reviewNote,
+    });
 
     revalidateListingPaths(listingId);
     redirect("/admin/review?success=requested_changes");
@@ -228,6 +292,13 @@ export async function rejectListing(formData: FormData): Promise<void> {
     await notifyReviewOutcome({
       listingId,
       action: "rejected",
+      reviewNote,
+    });
+    await writeReviewAuditLog({
+      listingId,
+      action: "LISTING_REJECT",
+      summaryPrefix: "Admin rejected listing",
+      toStatus: ListingStatus.REJECTED,
       reviewNote,
     });
 
