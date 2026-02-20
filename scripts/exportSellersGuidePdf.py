@@ -156,7 +156,6 @@ def draw_bullets(
 def draw_image(
     c: canvas.Canvas,
     image_path: Path,
-    caption: str,
     y: float,
     page_width: float,
     page_height: float,
@@ -191,10 +190,7 @@ def draw_image(
         mask="auto",
     )
 
-    caption_y = img_y - 14
-    c.setFont("Helvetica", 10)
-    c.drawString(margin, caption_y, caption)
-    return caption_y - 16
+    return img_y - 16
 
 
 def new_page(c: canvas.Canvas, section_title: str, page_width: float, page_height: float, margin: float) -> float:
@@ -234,7 +230,7 @@ def render_pdf(parsed: ParsedGuide, screenshot_dir: Path, output_path: Path) -> 
     )
     y = draw_bullets(c, parsed.quick_start, y, page_width, margin)
     quick_image = screenshot_dir / SECTION_IMAGE["Quick Start"]
-    draw_image(c, quick_image, quick_image.name, y, page_width, page_height, margin)
+    draw_image(c, quick_image, y, page_width, page_height, margin)
 
     # One section per page for readability.
     for section in SECTION_ORDER:
@@ -243,7 +239,7 @@ def render_pdf(parsed: ParsedGuide, screenshot_dir: Path, output_path: Path) -> 
         image_name = SECTION_IMAGE.get(section)
         if image_name:
             image_path = screenshot_dir / image_name
-            draw_image(c, image_path, image_name, y, page_width, page_height, margin)
+            draw_image(c, image_path, y, page_width, page_height, margin)
 
     c.save()
 
