@@ -117,7 +117,7 @@ npm run sellers-guide:pdf
 pip install reportlab
 ```
 
-- On Windows, if `python` is not available, use `py scripts/exportSellersGuidePdf.py`.
+- On Windows, the PDF script runs via `py`.
 
 ## Admin (dev-only)
 

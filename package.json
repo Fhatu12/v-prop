@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "screenshots:guide": "tsx scripts/screenshots.ts",
-    "sellers-guide:pdf": "python scripts/exportSellersGuidePdf.py || py scripts/exportSellersGuidePdf.py",
+    "sellers-guide:pdf": "py scripts/exportSellersGuidePdf.py",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev --name init",
     "prisma:seed": "prisma db seed"
