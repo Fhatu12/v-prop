@@ -16,6 +16,9 @@ import {
   updateAgentDraftListing,
   type AgentListingActionState,
 } from "@/lib/agent-listings";
+import { sendEmail } from "@/lib/email";
+import { listingSubmitted } from "@/lib/email-templates";
+import { prisma } from "@/lib/prisma";
 
 function getUnauthorizedState(): AgentListingActionState {
   return {
@@ -185,6 +188,35 @@ export async function submitAgentListingForReviewAction(
     );
     if (!submitted) {
       redirect(`/agent/listings/${listingId}?error=images_required`);
+    }
+
+    const submittedListing = await prisma.listing.findFirst({
+      where: {
+        id: listingId,
+        agentId: user.agentId,
+      },
+      select: {
+        title: true,
+        agent: {
+          select: {
+            email: true,
+          },
+        },
+      },
+    });
+    if (submittedListing?.agent.email) {
+      const template = listingSubmitted(submittedListing.title, listingId);
+      try {
+        await sendEmail({
+          to: submittedListing.agent.email,
+          subject: template.subject,
+          text: template.text,
+        });
+      } catch {
+        console.error(
+          `[email] failed event=listing_submitted listingId=${listingId}`,
+        );
+      }
     }
 
     revalidatePath("/agent");

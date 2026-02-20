@@ -12,6 +12,10 @@ ADMIN_PASSWORD="your-dev-admin-password"
 AGENT_COOKIE_SIGNING_KEY="change-me-for-dev"
 SEED_AGENT_EMAIL=""
 SEED_AGENT_PASSWORD=""
+EMAIL_MODE="log"
+EMAIL_FROM="no-reply@v-property.co.za"
+RESEND_API_KEY=""
+EMAIL_ADMIN_TO=""
 ```
 
 `SEED_AGENT_EMAIL` and `SEED_AGENT_PASSWORD` are optional. If both are set,
@@ -20,6 +24,15 @@ seeded agent.
 
 `AGENT_COOKIE_SIGNING_KEY` is required in production for agent session signing.
 The development fallback key is for local/dev/test use only.
+
+### Email notifications
+
+- Set `EMAIL_MODE="log"` in local/dev to log outbound emails to the server console.
+- Set `EMAIL_MODE="resend"` in production to deliver via Resend API.
+- Required in production (`EMAIL_MODE="resend"`):
+  - `EMAIL_FROM`
+  - `RESEND_API_KEY`
+- `EMAIL_ADMIN_TO` is used for general enquiries (no `listingId`).
 
 ### Local dev database (SQLite)
 
@@ -66,6 +79,10 @@ Set these environment variables in Vercel Project Settings:
 
 - `DATABASE_URL`
 - `ADMIN_PASSWORD`
+- `EMAIL_MODE`
+- `EMAIL_FROM`
+- `RESEND_API_KEY`
+- `EMAIL_ADMIN_TO`
 
 ### Prisma migration strategy
 

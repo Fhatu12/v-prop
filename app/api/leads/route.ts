@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sendEmail } from "@/lib/email";
+import { newLeadToAdmin, newLeadToAgent } from "@/lib/email-templates";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { prisma } from "@/lib/prisma";
 
@@ -219,7 +221,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await prisma.lead.create({
+    const createdLead = await prisma.lead.create({
       data: {
         listingId: lead.listingId,
         name: lead.name,
@@ -227,7 +229,62 @@ export async function POST(request: NextRequest) {
         email: lead.email,
         message: lead.message,
       },
+      select: {
+        id: true,
+      },
     });
+
+    try {
+      if (lead.listingId) {
+        const listing = await prisma.listing.findUnique({
+          where: {
+            id: lead.listingId,
+          },
+          select: {
+            title: true,
+            agent: {
+              select: {
+                email: true,
+              },
+            },
+          },
+        });
+        if (listing?.agent.email) {
+          const template = newLeadToAgent(
+            listing.title,
+            lead.listingId,
+            lead.name,
+            lead.phone,
+            lead.email || undefined,
+            lead.message,
+          );
+          await sendEmail({
+            to: listing.agent.email,
+            subject: template.subject,
+            text: template.text,
+          });
+        }
+      } else {
+        const adminEmail = (process.env.EMAIL_ADMIN_TO || "").trim();
+        if (adminEmail) {
+          const template = newLeadToAdmin(
+            lead.name,
+            lead.phone,
+            lead.email || undefined,
+            lead.message,
+          );
+          await sendEmail({
+            to: adminEmail,
+            subject: template.subject,
+            text: template.text,
+          });
+        }
+      }
+    } catch {
+      console.error(
+        `[email] failed event=lead_notification leadId=${createdLead.id}`,
+      );
+    }
 
     return NextResponse.json({ ok: true });
   } catch {

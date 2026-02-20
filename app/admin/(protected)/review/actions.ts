@@ -7,7 +7,18 @@ import {
   isAdminAuthenticated,
   verifyAdminCsrfToken,
 } from "@/lib/admin-auth-server";
+import { sendEmail } from "@/lib/email";
+import {
+  listingApproved,
+  listingRejected,
+  listingRequestedChanges,
+} from "@/lib/email-templates";
 import { prisma } from "@/lib/prisma";
+
+const reviewActionAllowedStatuses = [
+  ListingStatus.PENDING_REVIEW,
+  ListingStatus.DRAFT,
+] as const;
 
 function getListingId(formData: FormData): string {
   const listingIdValue = formData.get("listingId");
@@ -40,6 +51,56 @@ async function guardAdminAction(formData: FormData): Promise<void> {
   }
 }
 
+async function notifyReviewOutcome(params: {
+  listingId: string;
+  action: "approved" | "requested_changes" | "rejected";
+  reviewNote?: string;
+}): Promise<void> {
+  try {
+    const listing = await prisma.listing.findUnique({
+      where: {
+        id: params.listingId,
+      },
+      select: {
+        title: true,
+        agent: {
+          select: {
+            email: true,
+          },
+        },
+      },
+    });
+    if (!listing?.agent.email) {
+      return;
+    }
+
+    const template =
+      params.action === "approved"
+        ? listingApproved(listing.title, params.listingId)
+        : params.action === "requested_changes"
+          ? listingRequestedChanges(
+              listing.title,
+              params.listingId,
+              params.reviewNote || "",
+            )
+          : listingRejected(
+              listing.title,
+              params.listingId,
+              params.reviewNote || "",
+            );
+
+    await sendEmail({
+      to: listing.agent.email,
+      subject: template.subject,
+      text: template.text,
+    });
+  } catch {
+    console.error(
+      `[email] failed event=review_${params.action} listingId=${params.listingId}`,
+    );
+  }
+}
+
 export async function approvePublishListing(formData: FormData): Promise<void> {
   await guardAdminAction(formData);
 
@@ -54,7 +115,9 @@ export async function approvePublishListing(formData: FormData): Promise<void> {
     const updated = await prisma.listing.updateMany({
       where: {
         id: listingId,
-        status: ListingStatus.PENDING_REVIEW,
+        status: {
+          in: [...reviewActionAllowedStatuses],
+        },
       },
       data: {
         status: ListingStatus.ACTIVE,
@@ -66,8 +129,13 @@ export async function approvePublishListing(formData: FormData): Promise<void> {
     });
 
     if (updated.count !== 1) {
-      redirect(`/admin/review/${listingId}?error=not_pending`);
+      redirect(`/admin/review/${listingId}?error=not_reviewable`);
     }
+
+    await notifyReviewOutcome({
+      listingId,
+      action: "approved",
+    });
 
     revalidateListingPaths(listingId);
     redirect("/admin/review?success=approved");
@@ -93,7 +161,9 @@ export async function requestChangesListing(formData: FormData): Promise<void> {
     const updated = await prisma.listing.updateMany({
       where: {
         id: listingId,
-        status: ListingStatus.PENDING_REVIEW,
+        status: {
+          in: [...reviewActionAllowedStatuses],
+        },
       },
       data: {
         status: ListingStatus.DRAFT,
@@ -105,8 +175,14 @@ export async function requestChangesListing(formData: FormData): Promise<void> {
     });
 
     if (updated.count !== 1) {
-      redirect(`/admin/review/${listingId}?error=not_pending`);
+      redirect(`/admin/review/${listingId}?error=not_reviewable`);
     }
+
+    await notifyReviewOutcome({
+      listingId,
+      action: "requested_changes",
+      reviewNote,
+    });
 
     revalidateListingPaths(listingId);
     redirect("/admin/review?success=requested_changes");
@@ -132,7 +208,9 @@ export async function rejectListing(formData: FormData): Promise<void> {
     const updated = await prisma.listing.updateMany({
       where: {
         id: listingId,
-        status: ListingStatus.PENDING_REVIEW,
+        status: {
+          in: [...reviewActionAllowedStatuses],
+        },
       },
       data: {
         status: ListingStatus.REJECTED,
@@ -144,8 +222,14 @@ export async function rejectListing(formData: FormData): Promise<void> {
     });
 
     if (updated.count !== 1) {
-      redirect(`/admin/review/${listingId}?error=not_pending`);
+      redirect(`/admin/review/${listingId}?error=not_reviewable`);
     }
+
+    await notifyReviewOutcome({
+      listingId,
+      action: "rejected",
+      reviewNote,
+    });
 
     revalidateListingPaths(listingId);
     redirect("/admin/review?success=rejected");

@@ -27,7 +27,7 @@ type PageProps = {
 
 export const metadata: Metadata = {
   title: "Review Listing | Admin",
-  description: "Review and moderate a pending agent listing submission.",
+  description: "Review and moderate agent listing submissions.",
 };
 
 function getSingleSearchParam(
@@ -64,8 +64,8 @@ function getErrorMessage(errorCode: string | undefined): string | null {
   if (errorCode === "invalid_review_note") {
     return "Review note must be between 1 and 800 characters.";
   }
-  if (errorCode === "not_pending") {
-    return "This listing is no longer pending review.";
+  if (errorCode === "not_reviewable") {
+    return "Only draft and pending-review listings can be changed here.";
   }
 
   return "Unable to complete that review action.";
@@ -103,7 +103,8 @@ export default async function AdminReviewListingPage({
   }
 
   const csrfToken = await getAdminCsrfTokenFromCookie();
-  const isPendingReview = listing.status === "PENDING_REVIEW";
+  const canRunReviewActions =
+    listing.status === "PENDING_REVIEW" || listing.status === "DRAFT";
 
   return (
     <section className="space-y-4">
@@ -214,9 +215,11 @@ export default async function AdminReviewListingPage({
         <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
           Review Actions
         </h3>
-        {!isPendingReview ? (
+        {!canRunReviewActions ? (
           <p className="text-sm text-[color:var(--muted-foreground)]">
-            This listing is no longer in the pending review queue.
+            {listing.status === "ACTIVE"
+              ? "This listing is already active; review actions are hidden."
+              : "Only draft and pending-review listings can be changed here."}
           </p>
         ) : (
           <div className="space-y-4">

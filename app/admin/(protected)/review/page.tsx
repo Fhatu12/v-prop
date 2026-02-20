@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ListingStatus } from "@prisma/client";
-import { uiSectionCardClass } from "@/components/ui";
+import { uiButtonSecondaryClass, uiSectionCardClass } from "@/components/ui";
 import { toDisplayImageUrl } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 
@@ -16,6 +16,21 @@ export const metadata: Metadata = {
   title: "Review Queue | Admin",
   description: "Review pending agent-submitted listings.",
 };
+
+const reviewStatusFilters = [
+  ListingStatus.PENDING_REVIEW,
+  ListingStatus.DRAFT,
+  ListingStatus.REJECTED,
+  ListingStatus.ACTIVE,
+] as const;
+
+const reviewStatusLabels: Record<(typeof reviewStatusFilters)[number], string> =
+  {
+    PENDING_REVIEW: "Pending Review",
+    DRAFT: "Draft",
+    REJECTED: "Rejected",
+    ACTIVE: "Active",
+  };
 
 function getSingleSearchParam(
   value: string | string[] | undefined,
@@ -63,6 +78,12 @@ export default async function AdminReviewQueuePage({
   searchParams,
 }: PageProps) {
   const resolvedSearchParams = searchParams ? await searchParams : {};
+  const requestedStatus = getSingleSearchParam(resolvedSearchParams.status);
+  const selectedStatus = reviewStatusFilters.includes(
+    requestedStatus as (typeof reviewStatusFilters)[number],
+  )
+    ? (requestedStatus as (typeof reviewStatusFilters)[number])
+    : ListingStatus.PENDING_REVIEW;
   const successCode = getSingleSearchParam(resolvedSearchParams.success);
   const errorCode = getSingleSearchParam(resolvedSearchParams.error);
   const statusMessage = getStatusMessage(successCode, errorCode);
@@ -70,7 +91,7 @@ export default async function AdminReviewQueuePage({
   const listings = await prisma.listing
     .findMany({
       where: {
-        status: ListingStatus.PENDING_REVIEW,
+        status: selectedStatus,
       },
       include: {
         agent: true,
@@ -93,8 +114,26 @@ export default async function AdminReviewQueuePage({
     <section className={`space-y-4 ${uiSectionCardClass}`}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
-          Pending Review
+          {reviewStatusLabels[selectedStatus]}
         </h2>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {reviewStatusFilters.map((status) => {
+          const isActive = status === selectedStatus;
+          return (
+            <Link
+              key={status}
+              href={`/admin/review?status=${status}`}
+              className={`${uiButtonSecondaryClass} ${
+                isActive
+                  ? "border-[color:var(--ring)] ring-1 ring-[color:var(--ring)]"
+                  : ""
+              }`}
+            >
+              {reviewStatusLabels[status]}
+            </Link>
+          );
+        })}
       </div>
       {statusMessage ? (
         <p className={`text-sm ${statusMessage.className}`}>
@@ -104,7 +143,7 @@ export default async function AdminReviewQueuePage({
 
       {listings.length === 0 ? (
         <p className="text-sm text-[color:var(--muted-foreground)]">
-          No listings are waiting for review.
+          No listings found for this status.
         </p>
       ) : (
         <div className="overflow-x-auto">
