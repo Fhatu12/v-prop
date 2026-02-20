@@ -5,17 +5,17 @@ Date: 2026-02-20
 
 ## About this guide
 
-This guide helps agents move from account setup to a live listing, then manage leads and updates inside the v-property portal.
+This guide helps you get from setup to a live listing, then stay on top of enquiries and updates in the v-property portal.
 
 ## Quick Start: Get your first listing live (minimum steps)
 
 - Sign in at `/agent/login`.
-- Open **Subscription** and activate your plan so submit-for-review is enabled.
-- Create a draft in **Listings** and complete required fields.
-- Upload clear photos and set a strong cover image.
+- Open **Subscription** and activate your plan first. You cannot submit a listing without an active plan.
+- Create a draft in **Listings** and complete all required fields.
+- Add clear photos and choose a strong cover image.
 - Submit the listing for review.
 - If changes are requested, update the draft and submit again.
-- Once approved/published, monitor enquiries and respond quickly.
+- Once it is approved and published, reply to enquiries quickly.
 
 See screenshot:  
 ![Agent dashboard](./guide-images/2026-02-20/12-agent-dashboard.png)
@@ -35,10 +35,10 @@ See screenshot:
 
 ## Portal navigation
 
-- Use the dashboard to track listing counts and status at a glance.
-- Go to **Listings** to create, edit, submit, and monitor moderation outcomes.
-- Use **Subscription** to start checkout or open the billing portal.
-- Keep profile/session secure by signing out on shared devices.
+- Use the dashboard for a quick view of your listing counts and status.
+- Go to **Listings** to create, edit, submit, and track review outcomes.
+- Go to **Subscription** to subscribe or open the billing portal.
+- Sign out on shared devices to keep your account safe.
 
 See screenshot:  
 ![Agent dashboard](./guide-images/2026-02-20/12-agent-dashboard.png)
@@ -46,10 +46,10 @@ See screenshot:
 ## Subscription
 
 - An active subscription is required before a draft can be submitted for review.
-- Open `/agent/subscription` to view current status and next billing period.
-- Use **Subscribe** to launch Stripe Checkout.
-- Use **Manage billing** for plan/billing actions in Stripe Customer Portal.
-- If blocked from submission, follow the subscription required banner link.
+- Open `/agent/subscription` to check your status and next billing date.
+- Use **Subscribe** to open Stripe Checkout.
+- Use **Manage billing** to make changes in Stripe Customer Portal.
+- If submit is blocked, use the subscription link shown in the warning banner.
 
 See screenshot:  
 ![Agent subscription](./guide-images/2026-02-20/15-agent-subscription.png)
@@ -57,73 +57,73 @@ See screenshot:
 ## Listing wizard
 
 - Start a new draft at `/agent/listings/new`.
-- Complete the key fields first: title, location, category, pricing, and details.
-- Save updates frequently and preview wording for clarity and accuracy.
-- Keep compliance-sensitive details accurate before submitting.
-- Use clear, searchable titles and concise descriptions.
+- Fill in the key fields first: title, area, category, price, and details.
+- Save often while you work.
+- Write in plain language so buyers can scan the listing quickly.
+- Double-check details before submitting so the review process stays smooth.
 
 See screenshot:  
 ![New listing form](./guide-images/2026-02-20/14-agent-listings-new.png)
 
 ## Photos
 
-- Add multiple high-quality images that represent the property honestly.
-- Lead with the most representative exterior/interior image.
-- Remove low-light, duplicate, or blurry images.
-- Re-order images to improve the first impression.
-- Re-check photos after save to confirm final display order.
+- Add multiple good-quality photos that show the property honestly.
+- Put your best exterior or interior image first.
+- Remove dark, blurry, or duplicate images.
+- Organise image order so the listing opens with the strongest first impression.
+- Check the final order after saving.
 
 See screenshot:  
 ![Listings overview](./guide-images/2026-02-20/13-agent-listings.png)
 
 ## Review
 
-- Submit only complete drafts to reduce review cycles.
-- Moderation outcomes include approve/publish, request changes, or reject.
-- Review notes should guide exactly what to fix before re-submitting.
-- Status changes are visible in the listings area.
-- Keep edits targeted so the next review can close quickly.
+- Submit only complete drafts to avoid unnecessary back-and-forth.
+- Review outcomes are: approve/publish, request changes, or reject.
+- Read review notes carefully and fix exactly what is requested.
+- Watch status updates in the listings area.
+- Keep changes focused so the next review can be closed quickly.
 
 See screenshot:  
 ![Listings overview](./guide-images/2026-02-20/13-agent-listings.png)
 
 ## Enquiries
 
-- Listing enquiries notify the assigned agent directly.
-- General enquiries (without listing link) route to admin contact.
-- Respond quickly with clear next steps and availability.
-- Track common questions to improve listing copy over time.
+- Listing enquiries go directly to the assigned agent.
+- General enquiries (with no listing link) go to the admin contact.
+- Reply quickly, share clear next steps, and include your cell number where it helps.
+- Track repeated questions and improve your listing copy over time.
 
 See screenshot:  
 ![Contact page](./guide-images/2026-02-20/08-contact.png)
 
 ## Featured
 
-- Featured placement depends on current platform merchandising rules.
-- Keep primary image, title, and price highly polished.
-- Refresh stale listings with updated photos and copy.
-- Strong completeness improves visibility and conversion.
+- Featured placement follows the platform’s current merchandising rules.
+- Keep your lead image, title, and price clean and accurate.
+- Refresh stale listings with updated photos and wording.
+- Complete, well-presented listings with clear colour and detail usually perform better.
 
 See screenshot:  
 ![Home page](./guide-images/2026-02-20/01-home.png)
 
 ## Troubleshooting
 
-- If login fails, verify email/password and retry with a fresh session.
-- If submit is disabled, confirm subscription is ACTIVE.
-- If lead submission errors show rate-limit messages, retry after cooldown.
-- For upload issues, reduce file size and retry stable network conditions.
-- Escalate persistent issues with listing ID and exact error text.
+- Okay, if login fails, check your email/password and try again in a fresh session.
+- If submit is disabled, confirm your subscription is ACTIVE.
+- If you see a rate-limit message for enquiries, wait for the cooldown and retry.
+- If uploads fail, reduce image size and try again on a stable connection.
+- If the issue keeps happening, share the listing ID, exact error message, and your cell number when reporting it.
 
 See screenshot:  
 ![Agent login](./guide-images/2026-02-20/09-agent-login.png)
 
 ## Future sub-areas
 
-- Sub-area expansion should follow demand and listing density.
-- Prioritize areas with reliable supply and agent coverage.
-- Standardize naming and hierarchy before launch.
-- Monitor lead quality after rollout and adjust merchandising rules.
+- Expand sub-areas where there is real demand and enough listings.
+- Prioritise areas with steady stock and active agent coverage.
+- Standardise area names and hierarchy before rollout.
+- After launch, track lead quality and adjust merchandising rules as needed.
 
 See screenshot:  
 ![Areas page](./guide-images/2026-02-20/05-areas.png)

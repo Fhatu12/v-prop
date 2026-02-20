@@ -49,6 +49,24 @@ SECTION_IMAGE = {
     "Future sub-areas": "05-areas.png",
 }
 
+IMAGE_CAPTION = {
+    "01-home.png": "Home page",
+    "02-for-sale.png": "For Sale listings",
+    "03-to-rent.png": "To Rent listings",
+    "04-commercial-for-sale.png": "Commercial listings",
+    "05-areas.png": "Areas directory",
+    "06-developments.png": "Developments",
+    "07-estate-agents.png": "Estate agents",
+    "08-contact.png": "Contact page",
+    "09-agent-login.png": "Agent login",
+    "10-agent-register.png": "Agent registration",
+    "11-agent-subscription-public.png": "Agent subscription overview",
+    "12-agent-dashboard.png": "Agent dashboard",
+    "13-agent-listings.png": "My listings",
+    "14-agent-listings-new.png": "Create a new listing",
+    "15-agent-subscription.png": "Subscription management",
+}
+
 
 @dataclass
 class ParsedGuide:
@@ -190,7 +208,32 @@ def draw_image(
         mask="auto",
     )
 
-    return img_y - 16
+    # Thin light-gray border around the screenshot.
+    border_padding = 1.5
+    c.setStrokeColorRGB(0.82, 0.82, 0.82)
+    c.setLineWidth(0.65)
+    c.rect(
+        x - border_padding,
+        img_y - border_padding,
+        draw_width + (2 * border_padding),
+        draw_height + (2 * border_padding),
+        stroke=1,
+        fill=0,
+    )
+
+    caption = IMAGE_CAPTION.get(image_path.name, "Screenshot")
+    caption_lines = wrap_text(c, caption, "Helvetica", 9, available_width - 20)
+    caption_y = img_y - 16
+    c.setFont("Helvetica", 9)
+    c.setFillColorRGB(0.42, 0.42, 0.42)
+    for line in caption_lines:
+        line_width = c.stringWidth(line, "Helvetica", 9)
+        caption_x = margin + ((available_width - line_width) / 2)
+        c.drawString(caption_x, caption_y, line)
+        caption_y -= 12
+    c.setFillColorRGB(0, 0, 0)
+
+    return caption_y - 4
 
 
 def new_page(c: canvas.Canvas, section_title: str, page_width: float, page_height: float, margin: float) -> float:
@@ -217,7 +260,7 @@ def render_pdf(parsed: ParsedGuide, screenshot_dir: Path, output_path: Path) -> 
     c.drawString(
         margin,
         page_height - 250,
-        "This guide covers subscription, listings, review flow, and enquiry handling.",
+        "Simple, practical steps for subscriptions, listings, reviews, and enquiries.",
     )
 
     # Quick Start page
