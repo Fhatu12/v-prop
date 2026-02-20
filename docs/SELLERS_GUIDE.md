@@ -17,6 +17,37 @@ This guide helps you get from setup to a live listing, then stay on top of enqui
 - If changes are requested, update the draft and submit again.
 - Once it is approved and published, reply to enquiries quickly.
 
+### Worked examples (copy-and-edit)
+
+Example A: Residential For Sale listing
+
+- Title: 3-Bed Family Home in Thohoyandou, Close to Schools
+- Price: R1 250 000
+- Location: Thohoyandou, Limpopo
+- Description: Neat 3-bedroom home with 2 bathrooms, open-plan lounge and kitchen, secure yard, and covered parking. Close to schools, shops, and main routes.
+- Photo order (3 to 6 photos):
+- 1. Front exterior (cover)
+- 2. Lounge
+- 3. Kitchen
+- 4. Main bedroom
+- 5. Bathroom
+- 6. Garden or yard
+
+Example B: To Rent listing
+
+- Title: 2-Bed Garden Flat To Rent in Polokwane
+- Rental price: R8 500 per month
+- Deposit note (optional): One month deposit required
+- Location: Polokwane, Limpopo
+- Description: Secure 2-bedroom garden flat with fitted kitchen, built-in cupboards, and prepaid electricity. Close to shops and public transport.
+- Photo order (3 to 6 photos):
+- 1. Living area (cover)
+- 2. Kitchen
+- 3. Main bedroom
+- 4. Second bedroom
+- 5. Bathroom
+- 6. Parking or outside area
+
 See screenshot:  
 ![Agent dashboard](./guide-images/2026-02-20/12-agent-dashboard.png)
 
@@ -27,11 +58,12 @@ See screenshot:
 3. [Subscription](#subscription)
 4. [Listing wizard](#listing-wizard)
 5. [Photos](#photos)
-6. [Review](#review)
-7. [Enquiries](#enquiries)
-8. [Featured](#featured)
-9. [Troubleshooting](#troubleshooting)
-10. [Future sub-areas](#future-sub-areas)
+6. [Photo checklist (before you submit)](#photo-checklist-before-you-submit)
+7. [Review](#review)
+8. [Enquiries](#enquiries)
+9. [Featured](#featured)
+10. [Troubleshooting](#troubleshooting)
+11. [Future sub-areas](#future-sub-areas)
 
 ## Portal navigation
 
@@ -76,6 +108,36 @@ See screenshot:
 See screenshot:  
 ![Listings overview](./guide-images/2026-02-20/13-agent-listings.png)
 
+## Photo checklist (before you submit)
+
+- Minimum requirement: upload at least 3 photos.
+- Recommended: 8 photos for better quality enquiries.
+- Cover photo comes first. It should be clear, bright, and honest.
+- Suggested order:
+- 1. Exterior or main room (cover)
+- 2. Lounge
+- 3. Kitchen
+- 4. Main bedroom
+- 5. Second bedroom
+- 6. Bathroom
+- 7. Yard, parking, or amenities
+- 8. Extra feature (study, balcony, pool, etc.)
+- Do not upload:
+- blurry images
+- images with heavy watermarks
+- WhatsApp screenshots
+- ID documents
+- close photos of people’s faces where possible
+- Before you submit, check:
+- title and price are correct
+- area and key features are complete
+- photo order looks right
+- description is clear
+- your cell number is ready for follow-up if needed
+
+See screenshot:  
+![Listings overview](./guide-images/2026-02-20/13-agent-listings.png)
+
 ## Review
 
 - Submit only complete drafts to avoid unnecessary back-and-forth.
@@ -109,11 +171,30 @@ See screenshot:
 
 ## Troubleshooting
 
-- Okay, if login fails, check your email/password and try again in a fresh session.
-- If submit is disabled, confirm your subscription is ACTIVE.
-- If you see a rate-limit message for enquiries, wait for the cooldown and retry.
-- If uploads fail, reduce image size and try again on a stable connection.
-- If the issue keeps happening, share the listing ID, exact error message, and your cell number when reporting it.
+- **Issue: "Please fix the highlighted fields."**
+- What it means: One or more required fields are missing or invalid.
+- Why it happens: A required input was skipped, or a value format is not accepted.
+- What to do: Okay, scroll to each highlighted field, fix it, and save again.
+- **Issue: "Create the draft first to start uploading photos."**
+- What it means: The listing has not been created in the system yet.
+- Why it happens: Photos can only be linked after the first draft save.
+- What to do: Save the draft first, then reopen it and upload photos.
+- **Issue: "Subscription required."**
+- What it means: You cannot submit for review without an active subscription.
+- Why it happens: Subscription is inactive, expired, or not set up.
+- What to do: Go to `/agent/subscription`, activate billing, and then submit again.
+- **Issue: "Duplicate enquiry detected" / "Too many requests."**
+- What it means: The enquiry endpoint has throttled submissions.
+- Why it happens: Too many requests in a short time or the same enquiry sent repeatedly.
+- What to do: Wait for the cooldown, then submit once with confirmed details.
+- **Issue: "Pending Review is locked."**
+- What it means: The listing is currently with admin moderation and is read-only.
+- Why it happens: You already submitted the listing for review.
+- What to do: Wait for the review outcome. If changes are requested, edit and resubmit.
+- **Issue: "Rejected listing is read-only."**
+- What it means: This rejected state does not allow direct edits.
+- Why it happens: The listing was rejected under moderation rules.
+- What to do: Duplicate or recreate the listing, apply the review feedback, and submit the new draft.
 
 See screenshot:  
 ![Agent login](./guide-images/2026-02-20/09-agent-login.png)
