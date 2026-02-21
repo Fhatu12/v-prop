@@ -104,38 +104,47 @@ async function main() {
       data: {
         province: "Limpopo",
         district: "Vhembe",
+        localMunicipality: "thulamela",
         town: "Thohoyandou",
         area: "Sibasa",
+        subArea: "sibasa",
       },
     }),
     prisma.location.create({
       data: {
         province: "Limpopo",
         district: "Vhembe",
+        localMunicipality: "thulamela",
         town: "Thohoyandou",
         area: "Maniini",
+        subArea: "muledane",
       },
     }),
     prisma.location.create({
       data: {
         province: "Limpopo",
         district: "Vhembe",
+        localMunicipality: "makhado",
         town: "Louis Trichardt (Makhado)",
         area: "Newtown",
+        subArea: "tshakhuma",
       },
     }),
     prisma.location.create({
       data: {
         province: "Limpopo",
         district: "Vhembe",
+        localMunicipality: "makhado",
         town: "Louis Trichardt (Makhado)",
         area: "Songozwi",
+        subArea: "dzanani",
       },
     }),
     prisma.location.create({
       data: {
         province: "Limpopo",
         district: "Vhembe",
+        localMunicipality: "musina",
         town: "Musina",
         area: "Nancefield",
       },
@@ -144,6 +153,7 @@ async function main() {
       data: {
         province: "Limpopo",
         district: "Vhembe",
+        localMunicipality: "collins-chabane",
         town: "Malamulele",
         area: "Section E",
       },

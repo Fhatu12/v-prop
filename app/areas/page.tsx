@@ -23,18 +23,32 @@ export default async function AreasPage() {
     <main className="space-y-6">
       <section className={uiSectionCardClass}>
         <h1 className="font-serif mt-1 text-2xl font-semibold text-[color:var(--foreground)]">
-          Limpopo - Vhembe areas
+          Vhembe areas (by Local Municipality)
         </h1>
         <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">
-          Browse towns and go directly to sale or rental stock.
+          This is the recommended way to browse.
         </p>
+        <div className="mt-4">
+          <Link href="/areas/limpopo/vhembe" className={uiButtonPrimaryClass}>
+            Browse municipalities
+          </Link>
+        </div>
       </section>
       <SectionCarousel images={areasImages} />
+
+      <section className={uiSectionCardClass}>
+        <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
+          Quick links (legacy town list)
+        </h2>
+        <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">
+          Town-first shortcuts remain available for compatibility.
+        </p>
+      </section>
 
       {towns.length === 0 ? (
         <section className={`border-dashed p-8 text-center ${uiCardClass}`}>
           <p className="text-sm text-[color:var(--muted-foreground)]">
-            No towns available yet.
+            No quick links available yet.
           </p>
         </section>
       ) : (

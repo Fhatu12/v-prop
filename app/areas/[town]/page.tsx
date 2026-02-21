@@ -82,6 +82,9 @@ export default async function TownAreaPage({ params }: PageProps) {
       take: 6,
     }),
   ]);
+  const canonicalTownPath = townEntry.localMunicipalitySlug
+    ? `/areas/limpopo/vhembe/${townEntry.localMunicipalitySlug}/${townEntry.townSlug}`
+    : null;
 
   return (
     <main className="space-y-6">
@@ -114,6 +117,25 @@ export default async function TownAreaPage({ params }: PageProps) {
             Browse to rent
           </Link>
         </div>
+      </section>
+      <section className={uiSectionCardClass}>
+        <h2 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
+          Recommended link
+        </h2>
+        {canonicalTownPath ? (
+          <div className="mt-3 space-y-3">
+            <p className="text-sm text-[color:var(--muted-foreground)]">
+              Browse this town using the municipality-aligned directory.
+            </p>
+            <Link href={canonicalTownPath} className={uiButtonSecondaryClass}>
+              Open canonical page
+            </Link>
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-[color:var(--muted-foreground)]">
+            This town is not yet mapped to a municipality.
+          </p>
+        )}
       </section>
       <SectionCarousel images={areasImages} />
 

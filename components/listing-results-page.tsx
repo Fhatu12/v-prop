@@ -11,6 +11,7 @@ import {
 import {
   buildPageHref,
   getListingResults,
+  getVhembeSubAreaDirectoryByLocation,
   getTownOptions,
   parseListingFilters,
   type ListingQueryOptions,
@@ -73,6 +74,7 @@ function getActiveFilterLabels(searchParams: RouteSearchParams): string[] {
   const maxPrice = getSearchValue(searchParams, "maxPrice");
   const bedrooms = getSearchValue(searchParams, "bedrooms");
   const propertyType = getSearchValue(searchParams, "propertyType");
+  const subArea = getSearchValue(searchParams, "subArea");
   const keyword = getSearchValue(searchParams, "q");
   const agentId = getSearchValue(searchParams, "agentId");
 
@@ -96,6 +98,10 @@ function getActiveFilterLabels(searchParams: RouteSearchParams): string[] {
     labels.push(`Type: ${propertyType}`);
   }
 
+  if (subArea) {
+    labels.push(`Sub-area: ${subArea}`);
+  }
+
   if (keyword) {
     labels.push(`Keyword: ${keyword}`);
   }
@@ -116,9 +122,18 @@ export async function ListingResultsPage({
   lockedTown,
   carouselImages,
 }: ListingResultsPageProps) {
-  const [result, townOptions] = await Promise.all([
+  const scopedMunicipality = queryOptions.locationContext?.localMunicipality;
+  const scopedTown = queryOptions.locationContext?.town;
+
+  const [result, townOptions, subAreaDirectory] = await Promise.all([
     getListingResults(queryOptions, searchParams).catch(() => null),
     getTownOptions().catch(() => []),
+    scopedMunicipality && scopedTown
+      ? getVhembeSubAreaDirectoryByLocation(
+          scopedMunicipality,
+          scopedTown,
+        ).catch(() => [])
+      : Promise.resolve([]),
   ]);
   const fallbackFilters = parseListingFilters(searchParams);
   const listings = result?.listings ?? [];
@@ -140,9 +155,12 @@ export async function ListingResultsPage({
   );
   const clearTownHref = buildQueryHref(pathname, searchParams, {
     town: undefined,
+    subArea: undefined,
     clearTown: "1",
     page: undefined,
   });
+  const showSubAreaFilter =
+    subAreaDirectory.length > 0 && !queryOptions.locationContext?.subArea;
 
   return (
     <main className="space-y-6">
@@ -207,6 +225,36 @@ export async function ListingResultsPage({
                       {town}
                     </option>
                   ))}
+                </select>
+              </label>
+            )}
+
+            {showSubAreaFilter && (
+              <label className="block space-y-1 text-sm">
+                <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
+                  Sub-area
+                </span>
+                <select
+                  name="subArea"
+                  defaultValue={filters.subArea ?? ""}
+                  className={uiInputClass}
+                >
+                  <option value="">All sub-areas</option>
+                  {subAreaDirectory.map((subAreaEntry) => {
+                    const count =
+                      queryOptions.saleType === "FOR_SALE"
+                        ? subAreaEntry.forSaleCount
+                        : subAreaEntry.toRentCount;
+
+                    return (
+                      <option
+                        key={subAreaEntry.subAreaSlug}
+                        value={subAreaEntry.subArea}
+                      >
+                        {subAreaEntry.subArea} ({count})
+                      </option>
+                    );
+                  })}
                 </select>
               </label>
             )}
@@ -299,6 +347,9 @@ export async function ListingResultsPage({
               <form action={pathname} method="get" className="flex gap-2">
                 {filters.town && (
                   <input type="hidden" name="town" value={filters.town} />
+                )}
+                {filters.subArea && (
+                  <input type="hidden" name="subArea" value={filters.subArea} />
                 )}
                 {filters.minPrice !== undefined && (
                   <input
