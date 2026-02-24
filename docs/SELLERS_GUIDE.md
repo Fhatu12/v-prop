@@ -1,7 +1,7 @@
 # Seller's Guide for Agents
 
 Version: 1.0  
-Date: 2026-02-20
+Date: 2026-02-24
 
 ## About this guide
 
@@ -12,6 +12,7 @@ This guide helps you get from setup to a live listing, then stay on top of enqui
 - Sign in at `/agent/login`.
 - Open **Subscription** and activate your plan first. You cannot submit a listing without an active plan.
 - Create a draft in **Listings** and complete all required fields.
+- In **Location**, choose **Local Municipality** first, then **Town**. Choose **Sub-area** if available.
 - Add clear photos and choose a strong cover image.
 - Submit the listing for review.
 - If changes are requested, update the draft and submit again.
@@ -49,7 +50,7 @@ Example B: To Rent listing
 - 6. Parking or outside area
 
 See screenshot:  
-![Agent dashboard](./guide-images/2026-02-20/12-agent-dashboard.png)
+![Agent dashboard](./guide-images/2026-02-24/12-agent-dashboard.png)
 
 ## Table of Contents
 
@@ -73,7 +74,7 @@ See screenshot:
 - Sign out on shared devices to keep your account safe.
 
 See screenshot:  
-![Agent dashboard](./guide-images/2026-02-20/12-agent-dashboard.png)
+![Agent dashboard](./guide-images/2026-02-24/12-agent-dashboard.png)
 
 ## Subscription
 
@@ -84,18 +85,21 @@ See screenshot:
 - If submit is blocked, use the subscription link shown in the warning banner.
 
 See screenshot:  
-![Agent subscription](./guide-images/2026-02-20/15-agent-subscription.png)
+![Agent subscription](./guide-images/2026-02-24/15-agent-subscription.png)
 
 ## Listing wizard
 
 - Start a new draft at `/agent/listings/new`.
-- Fill in the key fields first: title, area, category, price, and details.
+- Fill in the key fields first: title, category, price, and details.
+- In **Location**, select **Local Municipality** first. The **Town** dropdown is then scoped to that municipality.
+- Select **Sub-area** when options are available. It is optional, but helpful for better local matching.
+- This IDP-aligned structure keeps location data consistent across review, search, and area pages.
 - Save often while you work.
 - Write in plain language so buyers can scan the listing quickly.
 - Double-check details before submitting so the review process stays smooth.
 
 See screenshot:  
-![New listing form](./guide-images/2026-02-20/14-agent-listings-new.png)
+![New listing form](./guide-images/2026-02-24/14-agent-listings-new.png)
 
 ## Photos
 
@@ -106,7 +110,7 @@ See screenshot:
 - Check the final order after saving.
 
 See screenshot:  
-![Listings overview](./guide-images/2026-02-20/13-agent-listings.png)
+![Listings overview](./guide-images/2026-02-24/13-agent-listings.png)
 
 ## Photo checklist (before you submit)
 
@@ -136,7 +140,7 @@ See screenshot:
 - your cell number is ready for follow-up if needed
 
 See screenshot:  
-![Listings overview](./guide-images/2026-02-20/13-agent-listings.png)
+![Listings overview](./guide-images/2026-02-24/13-agent-listings.png)
 
 ## Review
 
@@ -147,7 +151,7 @@ See screenshot:
 - Keep changes focused so the next review can be closed quickly.
 
 See screenshot:  
-![Listings overview](./guide-images/2026-02-20/13-agent-listings.png)
+![Listings overview](./guide-images/2026-02-24/13-agent-listings.png)
 
 ## Enquiries
 
@@ -157,7 +161,7 @@ See screenshot:
 - Track repeated questions and improve your listing copy over time.
 
 See screenshot:  
-![Contact page](./guide-images/2026-02-20/08-contact.png)
+![Contact page](./guide-images/2026-02-24/08-contact.png)
 
 ## Featured
 
@@ -167,7 +171,7 @@ See screenshot:
 - Complete, well-presented listings with clear colour and detail usually perform better.
 
 See screenshot:  
-![Home page](./guide-images/2026-02-20/01-home.png)
+![Home page](./guide-images/2026-02-24/01-home.png)
 
 ## Troubleshooting
 
@@ -183,6 +187,10 @@ See screenshot:
 - What it means: You cannot submit for review without an active subscription.
 - Why it happens: Subscription is inactive, expired, or not set up.
 - What to do: Go to `/agent/subscription`, activate billing, and then submit again.
+- **Issue: "Choose Local Municipality and Town before you submit for review."**
+- What it means: Required location fields are missing for submit-for-review.
+- Why it happens: The listing was saved as a draft without a municipality or town selected.
+- What to do: Okay, open the Location section, choose Local Municipality and Town, then submit again.
 - **Issue: "Duplicate enquiry detected" / "Too many requests."**
 - What it means: The enquiry endpoint has throttled submissions.
 - Why it happens: Too many requests in a short time or the same enquiry sent repeatedly.
@@ -197,7 +205,7 @@ See screenshot:
 - What to do: Duplicate or recreate the listing, apply the review feedback, and submit the new draft.
 
 See screenshot:  
-![Agent login](./guide-images/2026-02-20/09-agent-login.png)
+![Agent login](./guide-images/2026-02-24/09-agent-login.png)
 
 ## Future sub-areas
 
@@ -207,4 +215,4 @@ See screenshot:
 - After launch, track lead quality and adjust merchandising rules as needed.
 
 See screenshot:  
-![Areas page](./guide-images/2026-02-20/05-areas.png)
+![Areas page](./guide-images/2026-02-24/05-areas.png)
