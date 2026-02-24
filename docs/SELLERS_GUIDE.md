@@ -1,121 +1,170 @@
 # Seller's Guide for Agents
 
-Version: 1.0  
+Version: 2.0  
 Date: 2026-02-24
 
 ## 1. Introduction
 
-Welcome to the v-property Agent Portal. This guide shows you the fastest way to create a listing, submit it for review, and manage enquiries.
+Welcome to the v-property Agent Portal. This guide shows you how to get a listing live, manage updates, and handle enquiries without delays.
 
-### Intended Audience
+This guide is for estate agents who use v-property to publish property stock in Vhembe and nearby areas.
 
-- Estate agents using v-property to publish and manage property listings.
+Before you start:
 
-### Prerequisites
-
-- You have an agent account (`/agent/register` or `/agent/login`).
-- You have an active subscription before submit-for-review.
-- You can upload at least 3 photos per listing.
-- You use a modern browser (Chrome, Edge, Safari, or Firefox).
-- You have stable internet while saving drafts and uploading photos.
+- You need an agent account (`/agent/register` or `/agent/login`).
+- You need an active subscription before you can submit for review.
+- You need at least 3 photos per listing.
+- You need a modern browser and stable internet.
+- Keep your contact details and cell number current.
 
 See screenshot:  
-![Agent dashboard](./guide-images/2026-02-24/12-agent-dashboard.png)
+![Agent dashboard overview](./guide-images/2026-02-24/12-agent-dashboard.png)
 
 ## 2. Quickstart Guide
 
-1. Register or sign in at `/agent/register` or `/agent/login`.
-2. Open `/agent/subscription` and activate billing.
-3. Create a draft at `/agent/listings/new` and complete the basics.
-4. In **Location**, choose **Local Municipality** first, then **Town**.
-5. Choose **Sub-area** if options are available.
-6. Upload photos (minimum 3) and set a strong cover image.
+1. Register or sign in (`/agent/register` or `/agent/login`).
+2. Activate your plan at `/agent/subscription`.
+3. Create a draft at `/agent/listings/new`.
+4. Complete key fields: title, category, price, and description.
+5. In Location, choose **Local Municipality**, then **Town**, then optional **Sub-area**.
+6. Add photos (minimum 3), reorder, and remove weak photos.
 7. Submit for review.
-8. Track the outcome in your listings and update quickly if changes are requested.
+8. Track status and act quickly if changes are requested.
+
+### Worked Example A (For Sale)
+
+Copy and edit:
+
+```text
+Title: 3-Bed Family Home in Thohoyandou
+Category: Residential
+Sale type: For Sale
+Price: R1 280 000
+Location: Local Municipality = Thulamela, Town = Thohoyandou, Sub-area = Sibasa
+Description: Neat three-bedroom home with secure yard, close to schools and shops.
+Photos: 6 clear images, exterior first.
+```
+
+### Worked Example B (To Rent)
+
+Copy and edit:
+
+```text
+Title: 2-Bed Flat To Rent in Makhado
+Category: Residential
+Sale type: To Rent
+Price: R7 900 per month
+Location: Local Municipality = Makhado, Town = Louis Trichardt (Makhado), Sub-area = Dzanani
+Description: Secure flat with fitted kitchen, prepaid electricity, and covered parking.
+Photos: 4 clear images, living area first.
+```
 
 See screenshot:  
-![New listing form](./guide-images/2026-02-24/14-agent-listings-new.png)
+![New listing wizard step](./guide-images/2026-02-24/14-agent-listings-new.png)
 
 ## 3. Core Features
 
-### Agent registration and login
+### Agent register and login
 
-- Create an account at `/agent/register`.
+- Register once at `/agent/register`.
 - Sign in at `/agent/login`.
-- Keep your profile details and cell number current.
+- If login fails, check email spelling and password first.
 
-### Subscription and billing portal
+### Subscription and billing
 
-- You need an active subscription before you can submit for review.
-- Use **Subscribe** to open checkout and **Manage billing** for card or plan updates.
+- Submit-for-review is blocked until subscription is active.
+- Use `/agent/subscription` to subscribe or manage billing.
+- Okay, if submit is blocked, open subscription first and retry.
 
-### Listing wizard
+See screenshot:  
+![Subscription and billing page](./guide-images/2026-02-24/15-agent-subscription.png)
 
-- Complete the listing basics: title, category, price, and description.
-- Use IDP-aligned location fields:
-- Select **Local Municipality** first.
-- Select **Town** from municipality-scoped options.
-- Select optional **Sub-area** when available.
+### Listing wizard (IDP-aligned location)
 
-### Photo manager
+- Add listing basics first, then complete Location.
+- Location order matters:
+- Local Municipality (required)
+- Town (required, scoped by municipality)
+- Sub-area (optional, shown when available)
+- This keeps records aligned with the IDP directory and route structure.
 
-- Upload at least 3 clear photos.
-- Reorder photos so your best image is first.
+### Photos and media manager
 
-### Submit for review and statuses
+- Minimum upload is 3 photos.
+- Reorder photos to set the cover image first.
+- Delete blurry, dark, duplicated, or outdated photos.
+- Save after major media edits.
 
-- Draft -> Pending Review -> Approved/Published or Changes Requested/Rejected.
-- If changes are requested, update the draft and submit again.
+### Photo checklist
 
-### Enquiries (leads)
+- Cover image is clear and honest.
+- At least 3 photos uploaded.
+- Key rooms or land views included.
+- No screenshots, IDs, or personal documents.
+- Final order reviewed before submit.
 
-- Listing leads go to the assigned agent.
-- Reply clearly and include your cell number when needed.
+### Review lifecycle and statuses
 
-### Featured listings
+- Draft -> Pending Review -> Active.
+- If changes are requested, status moves back to Draft for edits.
+- Rejected listings remain read-only; create a new draft and apply feedback.
 
-- Featured listings get promoted placement on key browse surfaces.
-- Clean titles, prices, and lead images improve performance.
+### Enquiries and lead handling
+
+- Leads come from the listing enquiry form.
+- Reply quickly with clear next steps and your cell number where needed.
+- High-frequency repeats can trigger throttling messages:
+- `Duplicate enquiry detected`
+- `Too many requests`
 
 ### Browse areas (IDP structure)
 
-- Start at `/areas/limpopo/vhembe` for the Vhembe directory.
-- Choose a **Local Municipality** to open its town list.
-- On each municipality page, town cards show total **for sale** and **to rent** counts.
-- Town cards also show top sub-areas as quick links when available.
-- Open a town page to browse all mapped sub-areas in that town.
-- The town page shows sub-area counts plus quick links for Browse, For sale, and To rent.
-- This structure keeps browsing aligned as: **Vhembe -> Local Municipality -> Town -> Sub-areas**.
+- Start at `/areas/limpopo/vhembe`.
+- Path flow is: Vhembe -> Local Municipality -> Town -> Sub-areas.
+- Municipality pages show towns with for-sale and to-rent counts.
+- Town pages show sub-area counts and quick links.
+- Canonical listing paths:
+- `/for-sale/limpopo/vhembe/:localMunicipality/:town`
+- `/to-rent/limpopo/vhembe/:localMunicipality/:town`
+- Optional sub-area paths are also available for deeper filtering.
 
 See screenshot:  
-![Listings overview](./guide-images/2026-02-24/13-agent-listings.png)
+![IDP areas directory view](./guide-images/2026-02-24/05-areas.png)
 
 ## 4. Troubleshooting & FAQ
 
-- **Issue: "Please fix the highlighted fields."**  
-  Okay, check each highlighted field, correct the value, and save again.
-- **Issue: "Create the draft first to start uploading photos."**  
-  Save the listing draft first, then reopen it and upload photos.
-- **Issue: "Subscription required."**  
-  Open `/agent/subscription`, activate billing, and submit again.
-- **Issue: "Choose Local Municipality and Town before you submit for review."**  
-  Open Location, select Local Municipality and Town, then submit again.
-- **Issue: "Duplicate enquiry detected" / "Too many requests."**  
-  Wait for the cooldown, then submit one complete enquiry.
-- **Issue: "Pending Review is locked."**  
-  Wait for review outcome. If changes are requested, edit and resubmit.
-- **Issue: "Rejected listing is read-only."**  
-  Create a new draft from the previous details, apply feedback, and submit.
+- **Please fix the highlighted fields.**  
+  A required value is missing or invalid. Okay, fix highlighted inputs and save again.
+
+- **Create the draft first to start uploading photos.**  
+  Save the listing first, then reopen the draft and upload media.
+
+- **Subscription required.**  
+  Activate billing in `/agent/subscription` before submit-for-review.
+
+- **Choose Local Municipality and Town before you submit for review.**  
+  Open Location and select both required fields, then submit again.
+
+- **Duplicate enquiry detected / Too many requests.**  
+  Wait for cooldown, then submit one complete enquiry.
+
+- **Pending Review is locked.**  
+  The listing is under moderation; wait for outcome before editing.
+
+- **Rejected listing is read-only.**  
+  Start a fresh draft, apply review notes, and resubmit.
 
 See screenshot:  
-![Agent login](./guide-images/2026-02-24/09-agent-login.png)
+![Agent login and support entry point](./guide-images/2026-02-24/09-agent-login.png)
 
 ## 5. Additional Resources
 
 - Contact page: `/contact`
-- Support issues: `support@vprop.co.za` (placeholder)
-- Admin issues: `admin@vprop.co.za` (placeholder)
-- IDP areas directory: `/areas/limpopo/vhembe`
+- Canonical areas directory: `/areas/limpopo/vhembe`
+- For sale entry point: `/for-sale`
+- To rent entry point: `/to-rent`
+- Support mailbox placeholder: `support@vprop.co.za`
+- Admin mailbox placeholder: `admin@vprop.co.za`
 
 See screenshot:  
-![Areas page](./guide-images/2026-02-24/05-areas.png)
+![Contact and support page](./guide-images/2026-02-24/08-contact.png)
