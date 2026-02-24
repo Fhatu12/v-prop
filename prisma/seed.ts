@@ -36,6 +36,13 @@ type IdpSubAreaEntry = {
   name: string;
 };
 
+const vhembeTownExpansionByMunicipality: Record<string, string[]> = {
+  makhado: ["Dzanani", "Vuwani", "Tshakhuma", "Waterpoort"],
+  thulamela: ["Sibasa", "Mukula", "Tshisaulu"],
+  musina: ["Tshipise", "Madimbo", "Folovhodwe"],
+  "collins-chabane": ["Mavambe", "Mahatlani", "Banye"],
+};
+
 function toSlug(value: string): string {
   return value
     .toLowerCase()
@@ -53,6 +60,30 @@ const vhembeIdpSubAreaMap: Record<string, Record<string, IdpSubAreaEntry[]>> = {
       { slug: "waterval", name: "Waterval" },
       { slug: "nzhelele", name: "Nzhelele" },
     ],
+    dzanani: [
+      { slug: "dzanani-central", name: "Dzanani Central" },
+      { slug: "madombidzha", name: "Madombidzha" },
+      { slug: "thenzheni", name: "Thenzheni" },
+      { slug: "sinthumule", name: "Sinthumule" },
+    ],
+    vuwani: [
+      { slug: "vuwani-central", name: "Vuwani Central" },
+      { slug: "makonde", name: "Makonde" },
+      { slug: "shivhazwaulu", name: "Shivhazwaulu" },
+      { slug: "mphaila", name: "Mphaila" },
+    ],
+    tshakhuma: [
+      { slug: "tshakhuma-central", name: "Tshakhuma Central" },
+      { slug: "thengwe", name: "Thengwe" },
+      { slug: "miluwani", name: "Miluwani" },
+      { slug: "mamburu", name: "Mamburu" },
+    ],
+    waterpoort: [
+      { slug: "waterpoort-central", name: "Waterpoort Central" },
+      { slug: "dendron-road", name: "Dendron Road" },
+      { slug: "wyliespoort", name: "Wyliespoort" },
+      { slug: "maaldrift", name: "Maaldrift" },
+    ],
   },
   thulamela: {
     thohoyandou: [
@@ -62,6 +93,24 @@ const vhembeIdpSubAreaMap: Record<string, Record<string, IdpSubAreaEntry[]>> = {
       { slug: "tshisahulu", name: "Tshisahulu" },
       { slug: "lukau", name: "Lukau" },
       { slug: "mavhunga", name: "Mavhunga" },
+    ],
+    sibasa: [
+      { slug: "sibasa-zone-1", name: "Sibasa Zone 1" },
+      { slug: "sibasa-zone-2", name: "Sibasa Zone 2" },
+      { slug: "sibasa-zone-3", name: "Sibasa Zone 3" },
+      { slug: "sibasa-zone-4", name: "Sibasa Zone 4" },
+    ],
+    mukula: [
+      { slug: "mukula-central", name: "Mukula Central" },
+      { slug: "mukula-north", name: "Mukula North" },
+      { slug: "mukula-west", name: "Mukula West" },
+      { slug: "mukula-east", name: "Mukula East" },
+    ],
+    tshisaulu: [
+      { slug: "tshisaulu-central", name: "Tshisaulu Central" },
+      { slug: "tshisaulu-east", name: "Tshisaulu East" },
+      { slug: "tshisaulu-west", name: "Tshisaulu West" },
+      { slug: "tshisaulu-north", name: "Tshisaulu North" },
     ],
   },
   musina: {
@@ -73,6 +122,24 @@ const vhembeIdpSubAreaMap: Record<string, Record<string, IdpSubAreaEntry[]>> = {
       { slug: "folovhodwe", name: "Folovhodwe" },
       { slug: "bohwana", name: "Bohwana" },
     ],
+    tshipise: [
+      { slug: "tshipise-central", name: "Tshipise Central" },
+      { slug: "tshipise-east", name: "Tshipise East" },
+      { slug: "tshipise-west", name: "Tshipise West" },
+      { slug: "tshipise-south", name: "Tshipise South" },
+    ],
+    madimbo: [
+      { slug: "madimbo-central", name: "Madimbo Central" },
+      { slug: "madimbo-east", name: "Madimbo East" },
+      { slug: "madimbo-west", name: "Madimbo West" },
+      { slug: "madimbo-south", name: "Madimbo South" },
+    ],
+    folovhodwe: [
+      { slug: "folovhodwe-central", name: "Folovhodwe Central" },
+      { slug: "folovhodwe-east", name: "Folovhodwe East" },
+      { slug: "folovhodwe-west", name: "Folovhodwe West" },
+      { slug: "folovhodwe-south", name: "Folovhodwe South" },
+    ],
   },
   "collins-chabane": {
     malamulele: [
@@ -82,6 +149,24 @@ const vhembeIdpSubAreaMap: Record<string, Record<string, IdpSubAreaEntry[]>> = {
       { slug: "xipamanine", name: "Xipamanine" },
       { slug: "gumbani", name: "Gumbani" },
       { slug: "riyani", name: "Riyani" },
+    ],
+    mavambe: [
+      { slug: "mavambe-central", name: "Mavambe Central" },
+      { slug: "mavambe-east", name: "Mavambe East" },
+      { slug: "mavambe-west", name: "Mavambe West" },
+      { slug: "mavambe-south", name: "Mavambe South" },
+    ],
+    mahatlani: [
+      { slug: "mahatlani-central", name: "Mahatlani Central" },
+      { slug: "mahatlani-east", name: "Mahatlani East" },
+      { slug: "mahatlani-west", name: "Mahatlani West" },
+      { slug: "mahatlani-south", name: "Mahatlani South" },
+    ],
+    banye: [
+      { slug: "banye-central", name: "Banye Central" },
+      { slug: "banye-east", name: "Banye East" },
+      { slug: "banye-west", name: "Banye West" },
+      { slug: "banye-south", name: "Banye South" },
     ],
   },
 };
@@ -154,62 +239,66 @@ async function main() {
   await prisma.agent.deleteMany();
   await prisma.location.deleteMany();
 
-  const locations = await Promise.all([
-    prisma.location.create({
-      data: {
-        province: "Limpopo",
-        district: "Vhembe",
-        localMunicipality: "thulamela",
-        town: "Thohoyandou",
-        area: "Sibasa",
-      },
-    }),
-    prisma.location.create({
-      data: {
-        province: "Limpopo",
-        district: "Vhembe",
-        localMunicipality: "thulamela",
-        town: "Thohoyandou",
-        area: "Maniini",
-      },
-    }),
-    prisma.location.create({
-      data: {
-        province: "Limpopo",
-        district: "Vhembe",
-        localMunicipality: "makhado",
-        town: "Louis Trichardt (Makhado)",
-        area: "Newtown",
-      },
-    }),
-    prisma.location.create({
-      data: {
-        province: "Limpopo",
-        district: "Vhembe",
-        localMunicipality: "makhado",
-        town: "Louis Trichardt (Makhado)",
-        area: "Songozwi",
-      },
-    }),
-    prisma.location.create({
-      data: {
-        province: "Limpopo",
-        district: "Vhembe",
-        localMunicipality: "musina",
-        town: "Musina",
-        area: "Nancefield",
-      },
-    }),
-    prisma.location.create({
-      data: {
-        province: "Limpopo",
-        district: "Vhembe",
-        localMunicipality: "collins-chabane",
-        town: "Malamulele",
-        area: "Section E",
-      },
-    }),
-  ]);
+  const baseLocationInputs = [
+    {
+      province: "Limpopo",
+      district: "Vhembe",
+      localMunicipality: "thulamela",
+      town: "Thohoyandou",
+      area: "Sibasa",
+    },
+    {
+      province: "Limpopo",
+      district: "Vhembe",
+      localMunicipality: "thulamela",
+      town: "Thohoyandou",
+      area: "Maniini",
+    },
+    {
+      province: "Limpopo",
+      district: "Vhembe",
+      localMunicipality: "makhado",
+      town: "Louis Trichardt (Makhado)",
+      area: "Newtown",
+    },
+    {
+      province: "Limpopo",
+      district: "Vhembe",
+      localMunicipality: "makhado",
+      town: "Louis Trichardt (Makhado)",
+      area: "Songozwi",
+    },
+    {
+      province: "Limpopo",
+      district: "Vhembe",
+      localMunicipality: "musina",
+      town: "Musina",
+      area: "Nancefield",
+    },
+    {
+      province: "Limpopo",
+      district: "Vhembe",
+      localMunicipality: "collins-chabane",
+      town: "Malamulele",
+      area: "Section E",
+    },
+  ];
+  const expansionLocationInputs = Object.entries(
+    vhembeTownExpansionByMunicipality,
+  ).flatMap(([localMunicipality, towns]) =>
+    towns.map((town) => ({
+      province: "Limpopo",
+      district: "Vhembe",
+      localMunicipality,
+      town,
+      area: town,
+    })),
+  );
+  const locations = await Promise.all(
+    [...baseLocationInputs, ...expansionLocationInputs].map((location) =>
+      prisma.location.create({ data: location }),
+    ),
+  );
 
   const agents = await Promise.all([
     prisma.agent.create({
@@ -678,6 +767,66 @@ async function main() {
     },
   ];
 
+  const expansionAgentKeys = ["lufuno", "mpho", "tshifhiwa"] as const;
+  const expandedTownListings: SeedListing[] = Object.entries(
+    vhembeTownExpansionByMunicipality,
+  ).flatMap(([localMunicipality, towns], municipalityIndex) =>
+    towns.flatMap((town, townIndex) => {
+      const listingSeed = municipalityIndex * 20 + townIndex;
+      const municipalityLabel = localMunicipality.replace(/-/g, " ");
+      const agentKey =
+        expansionAgentKeys[
+          (municipalityIndex + townIndex) % expansionAgentKeys.length
+        ];
+
+      return [
+        {
+          title: `Family Home in ${town}`,
+          description: `Well-located three-bedroom home with secure yard in ${municipalityLabel}.`,
+          price: 890000 + listingSeed * 12000,
+          saleType: SaleType.FOR_SALE,
+          category: ListingCategory.RESIDENTIAL,
+          propertyType: "House",
+          bedrooms: 3,
+          bathrooms: 2,
+          parking: 2,
+          erfSize: 550 + listingSeed * 8,
+          floorSize: 170,
+          addressText: `${20 + listingSeed} Main Road, ${town}`,
+          lat: null,
+          lng: null,
+          images: houseListingImagePaths.slice(0, 4),
+          publishedAt: new Date("2026-01-13T09:00:00Z"),
+          status: ListingStatus.ACTIVE,
+          locationKey: `${town}|${town}`,
+          agentKey,
+        },
+        {
+          title: `Vacant Land in ${town}`,
+          description: `Level stand with straightforward access in ${municipalityLabel}.`,
+          price: 260000 + listingSeed * 7000,
+          saleType: SaleType.FOR_SALE,
+          category: ListingCategory.LAND,
+          propertyType: "Vacant Land/Plot",
+          bedrooms: null,
+          bathrooms: null,
+          parking: null,
+          erfSize: 900 + listingSeed * 12,
+          floorSize: null,
+          addressText: `Plot ${100 + listingSeed}, ${town}`,
+          lat: null,
+          lng: null,
+          images: landListingImagePaths.slice(0, 4),
+          publishedAt: new Date("2026-01-15T09:00:00Z"),
+          status: ListingStatus.ACTIVE,
+          locationKey: `${town}|${town}`,
+          agentKey,
+        },
+      ];
+    }),
+  );
+  listings.push(...expandedTownListings);
+
   await Promise.all(
     listings.map(async (listing, listingIndex) => {
       const seededImages = getSeedListingImages(listing.category, listingIndex);
@@ -726,6 +875,26 @@ async function main() {
     .join("; ");
 
   console.log(`Seeded subArea samples: ${seededSubAreaExamples}`);
+  const seededSubAreaSummaryByTown = Array.from(seededSubAreasByTown.entries())
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([townKey, subAreas]) => `${townKey} -> ${subAreas.size}`)
+    .join("; ");
+  console.log(
+    `Seeded subArea counts by municipality/town: ${seededSubAreaSummaryByTown}`,
+  );
+  const townsByMunicipality = new Map<string, Set<string>>();
+  for (const location of locations) {
+    const localMunicipality = location.localMunicipality ?? "unknown";
+    if (!townsByMunicipality.has(localMunicipality)) {
+      townsByMunicipality.set(localMunicipality, new Set<string>());
+    }
+    townsByMunicipality.get(localMunicipality)?.add(location.town);
+  }
+  const townsPerMunicipalitySummary = Array.from(townsByMunicipality.entries())
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([localMunicipality, towns]) => `${localMunicipality}: ${towns.size}`)
+    .join("; ");
+  console.log(`Seeded towns per municipality: ${townsPerMunicipalitySummary}`);
 
   await prisma.development.createMany({
     data: [
