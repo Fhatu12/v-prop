@@ -77,10 +77,15 @@ See screenshot:
 - Featured listings get promoted placement on key browse surfaces.
 - Clean titles, prices, and lead images improve performance.
 
-### Areas browsing (IDP routes)
+### Browse areas (IDP structure)
 
-- Use the canonical browse path: `/areas/limpopo/vhembe`.
-- Drill down by local municipality, town, and sub-area.
+- Start at `/areas/limpopo/vhembe` for the Vhembe directory.
+- Choose a **Local Municipality** to open its town list.
+- On each municipality page, town cards show total **for sale** and **to rent** counts.
+- Town cards also show top sub-areas as quick links when available.
+- Open a town page to browse all mapped sub-areas in that town.
+- The town page shows sub-area counts plus quick links for Browse, For sale, and To rent.
+- This structure keeps browsing aligned as: **Vhembe -> Local Municipality -> Town -> Sub-areas**.
 
 See screenshot:  
 ![Listings overview](./guide-images/2026-02-24/13-agent-listings.png)
