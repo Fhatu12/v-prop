@@ -166,44 +166,58 @@ export default async function MunicipalityTownAreaPage({ params }: PageProps) {
       <SectionCarousel images={areasImages} />
 
       {subAreas.length > 0 && (
-        <section className="space-y-3">
+        <section className={`space-y-4 ${uiSectionCardClass}`}>
           <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
             Sub-areas
           </h2>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="hidden grid-cols-[minmax(0,1fr)_110px_110px_auto] gap-3 border-b border-[color:var(--border)] pb-2 text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)] md:grid">
+            <span>Sub-area</span>
+            <span>For sale</span>
+            <span>To rent</span>
+            <span className="text-right">Quick links</span>
+          </div>
+          <div className="space-y-2">
             {subAreas.map((subAreaEntry) => (
-              <article
+              <div
                 key={subAreaEntry.subAreaSlug}
-                className={`space-y-3 p-4 ${uiCardClass}`}
+                className={`grid gap-3 rounded-xl border border-[color:var(--border)] p-3 md:grid-cols-[minmax(0,1fr)_110px_110px_auto] md:items-center ${uiCardClass}`}
               >
-                <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
-                  {subAreaEntry.subArea}
-                </h3>
-                <p className="text-sm text-[color:var(--muted-foreground)]">
-                  {subAreaEntry.forSaleCount} for sale •{" "}
-                  {subAreaEntry.toRentCount} to rent
+                <div>
+                  <h3 className="font-serif text-base font-semibold text-[color:var(--foreground)]">
+                    {subAreaEntry.subArea}
+                  </h3>
+                  <p className="text-xs text-[color:var(--muted-foreground)] md:hidden">
+                    {subAreaEntry.forSaleCount} for sale •{" "}
+                    {subAreaEntry.toRentCount} to rent
+                  </p>
+                </div>
+                <p className="hidden text-sm font-medium text-[color:var(--muted-foreground)] md:block">
+                  {subAreaEntry.forSaleCount}
                 </p>
-                <div className="flex flex-wrap gap-2">
+                <p className="hidden text-sm font-medium text-[color:var(--muted-foreground)] md:block">
+                  {subAreaEntry.toRentCount}
+                </p>
+                <div className="flex flex-wrap gap-2 md:justify-end">
                   <Link
                     href={`/areas/limpopo/vhembe/${subAreaEntry.localMunicipalitySlug}/${subAreaEntry.townSlug}/${subAreaEntry.subAreaSlug}`}
-                    className={uiButtonSecondaryClass}
+                    className={`${uiButtonSecondaryClass} min-h-0 px-3 py-1 text-xs`}
                   >
-                    Browse sub-area
+                    Browse
                   </Link>
                   <Link
                     href={`/for-sale/limpopo/vhembe/${subAreaEntry.localMunicipalitySlug}/${subAreaEntry.townSlug}/${subAreaEntry.subAreaSlug}`}
-                    className={uiButtonPrimaryClass}
+                    className={`${uiButtonPrimaryClass} min-h-0 px-3 py-1 text-xs`}
                   >
                     For sale
                   </Link>
                   <Link
                     href={`/to-rent/limpopo/vhembe/${subAreaEntry.localMunicipalitySlug}/${subAreaEntry.townSlug}/${subAreaEntry.subAreaSlug}`}
-                    className={uiButtonSecondaryClass}
+                    className={`${uiButtonSecondaryClass} min-h-0 px-3 py-1 text-xs`}
                   >
                     To rent
                   </Link>
                 </div>
-              </article>
+              </div>
             ))}
           </div>
         </section>
