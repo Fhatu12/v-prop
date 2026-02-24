@@ -24,31 +24,6 @@ GUIDE_MD_PATH = DOCS_DIR / "SELLERS_GUIDE.md"
 GUIDE_IMAGES_ROOT = DOCS_DIR / "guide-images"
 OUTPUT_PDF_PATH = DOCS_DIR / "SELLERS_GUIDE.pdf"
 
-SECTION_ORDER = [
-    "Portal navigation",
-    "Subscription",
-    "Listing wizard",
-    "Photos",
-    "Review",
-    "Enquiries",
-    "Featured",
-    "Troubleshooting",
-    "Future sub-areas",
-]
-
-SECTION_IMAGE = {
-    "Quick Start": "12-agent-dashboard.png",
-    "Portal navigation": "12-agent-dashboard.png",
-    "Subscription": "15-agent-subscription.png",
-    "Listing wizard": "14-agent-listings-new.png",
-    "Photos": "13-agent-listings.png",
-    "Review": "13-agent-listings.png",
-    "Enquiries": "08-contact.png",
-    "Featured": "01-home.png",
-    "Troubleshooting": "09-agent-login.png",
-    "Future sub-areas": "05-areas.png",
-}
-
 IMAGE_CAPTION = {
     "01-home.png": "Home page",
     "02-for-sale.png": "For Sale listings",
@@ -69,9 +44,17 @@ IMAGE_CAPTION = {
 
 
 @dataclass
+class ParsedBlock:
+    kind: str
+    text: str = ""
+    heading_level: int = 0
+    marker: str = ""
+    image_ref: str = ""
+
+
+@dataclass
 class ParsedGuide:
-    quick_start: list[str]
-    sections: dict[str, list[str]]
+    blocks: list[ParsedBlock]
 
 
 def latest_screenshot_dir(root: Path) -> Path:
@@ -92,35 +75,63 @@ def parse_guide_markdown(markdown_path: Path) -> ParsedGuide:
     if not markdown_path.exists():
         raise FileNotFoundError(f"Guide markdown not found: {markdown_path}")
 
-    quick_start: list[str] = []
-    sections: dict[str, list[str]] = {name: [] for name in SECTION_ORDER}
+    blocks: list[ParsedBlock] = []
+    in_code_block = False
 
-    current_key: str | None = None
     for raw_line in markdown_path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if line.startswith("## "):
-            heading = line[3:].strip()
-            if heading.startswith("Quick Start:"):
-                current_key = "Quick Start"
-            elif heading in sections:
-                current_key = heading
+        line = raw_line.rstrip()
+        stripped = line.strip()
+
+        if stripped.startswith("```"):
+            in_code_block = not in_code_block
+            continue
+
+        if in_code_block:
+            if stripped:
+                blocks.append(ParsedBlock(kind="paragraph", text=stripped))
             else:
-                current_key = None
+                blocks.append(ParsedBlock(kind="spacer"))
             continue
 
-        if not line.startswith("- "):
+        if not stripped:
+            blocks.append(ParsedBlock(kind="spacer"))
             continue
 
-        bullet = line[2:].strip()
-        if not bullet:
+        image_match = re.match(r"^!\[[^\]]*]\(([^)]+)\)\s*$", stripped)
+        if image_match:
+            blocks.append(ParsedBlock(kind="image", image_ref=image_match.group(1)))
             continue
 
-        if current_key == "Quick Start":
-            quick_start.append(bullet)
-        elif current_key in sections:
-            sections[current_key].append(bullet)
+        heading_match = re.match(r"^(#{1,3})\s+(.+)$", stripped)
+        if heading_match:
+            blocks.append(
+                ParsedBlock(
+                    kind="heading",
+                    heading_level=len(heading_match.group(1)),
+                    text=heading_match.group(2).strip(),
+                )
+            )
+            continue
 
-    return ParsedGuide(quick_start=quick_start, sections=sections)
+        bullet_match = re.match(r"^[-*]\s+(.+)$", stripped)
+        if bullet_match:
+            blocks.append(ParsedBlock(kind="bullet", text=bullet_match.group(1).strip()))
+            continue
+
+        numbered_match = re.match(r"^(\d+)\.\s+(.+)$", stripped)
+        if numbered_match:
+            blocks.append(
+                ParsedBlock(
+                    kind="numbered",
+                    marker=f"{numbered_match.group(1)}.",
+                    text=numbered_match.group(2).strip(),
+                )
+            )
+            continue
+
+        blocks.append(ParsedBlock(kind="paragraph", text=stripped))
+
+    return ParsedGuide(blocks=blocks)
 
 
 def wrap_text(c: canvas.Canvas, text: str, font_name: str, font_size: int, max_width: float) -> list[str]:
@@ -143,31 +154,17 @@ def wrap_text(c: canvas.Canvas, text: str, font_name: str, font_size: int, max_w
     return lines
 
 
-def draw_heading(c: canvas.Canvas, text: str, y: float, page_width: float, margin: float) -> float:
-    c.setFont("Helvetica-Bold", 18)
-    c.drawString(margin, y, text)
-    return y - 24
-
-
-def draw_bullets(
+def ensure_page_space(
     c: canvas.Canvas,
-    bullets: list[str],
     y: float,
-    page_width: float,
+    required_space: float,
+    page_height: float,
     margin: float,
 ) -> float:
-    c.setFont("Helvetica", 11)
-    bullet_indent = 14
-    text_width = page_width - (2 * margin) - bullet_indent
-
-    for bullet in bullets:
-        lines = wrap_text(c, bullet, "Helvetica", 11, text_width)
-        for idx, line in enumerate(lines):
-            prefix = "- " if idx == 0 else "  "
-            c.drawString(margin, y, f"{prefix}{line}")
-            y -= 14
-        y -= 4
-
+    if y - required_space < margin:
+        c.showPage()
+        c.setTitle("Seller's Guide for Agents")
+        return page_height - margin
     return y
 
 
@@ -236,10 +233,19 @@ def draw_image(
     return caption_y - 4
 
 
-def new_page(c: canvas.Canvas, section_title: str, page_width: float, page_height: float, margin: float) -> float:
-    c.showPage()
-    c.setTitle("Seller's Guide for Agents")
-    return draw_heading(c, section_title, page_height - margin, page_width, margin)
+def resolve_image_path(image_ref: str, screenshot_dir: Path) -> Path:
+    normalized_ref = image_ref.strip()
+    if normalized_ref.startswith("./"):
+        normalized_ref = normalized_ref[2:]
+
+    referenced_path = Path(normalized_ref)
+    if referenced_path.is_absolute():
+        return referenced_path
+
+    if normalized_ref.startswith("guide-images/"):
+        return DOCS_DIR / normalized_ref
+
+    return screenshot_dir / referenced_path.name
 
 
 def render_pdf(parsed: ParsedGuide, screenshot_dir: Path, output_path: Path) -> None:
@@ -263,26 +269,103 @@ def render_pdf(parsed: ParsedGuide, screenshot_dir: Path, output_path: Path) -> 
         "Simple, practical steps for subscriptions, listings, reviews, and enquiries.",
     )
 
-    # Quick Start page
-    y = new_page(
-        c,
-        "Quick Start: Get your first listing live (minimum steps)",
-        page_width,
-        page_height,
-        margin,
-    )
-    y = draw_bullets(c, parsed.quick_start, y, page_width, margin)
-    quick_image = screenshot_dir / SECTION_IMAGE["Quick Start"]
-    draw_image(c, quick_image, y, page_width, page_height, margin)
+    c.showPage()
+    c.setTitle("Seller's Guide for Agents")
+    y = page_height - margin
 
-    # One section per page for readability.
-    for section in SECTION_ORDER:
-        y = new_page(c, section, page_width, page_height, margin)
-        y = draw_bullets(c, parsed.sections.get(section, []), y, page_width, margin)
-        image_name = SECTION_IMAGE.get(section)
-        if image_name:
-            image_path = screenshot_dir / image_name
-            draw_image(c, image_path, y, page_width, page_height, margin)
+    for block in parsed.blocks:
+        if block.kind == "spacer":
+            y -= 7
+            continue
+
+        if block.kind == "heading":
+            heading_styles = {
+                1: ("Helvetica-Bold", 18, 24),
+                2: ("Helvetica-Bold", 14, 20),
+                3: ("Helvetica-Bold", 12, 18),
+            }
+            font_name, font_size, line_spacing = heading_styles.get(
+                block.heading_level, ("Helvetica-Bold", 12, 18)
+            )
+            text_width = page_width - (2 * margin)
+            heading_lines = wrap_text(c, block.text, font_name, font_size, text_width)
+            y = ensure_page_space(
+                c,
+                y,
+                (len(heading_lines) * line_spacing) + 10,
+                page_height,
+                margin,
+            )
+            c.setFont(font_name, font_size)
+            for heading_line in heading_lines:
+                c.drawString(margin, y, heading_line)
+                y -= line_spacing
+            y -= 3
+            continue
+
+        if block.kind == "paragraph":
+            c.setFont("Helvetica", 10)
+            paragraph_lines = wrap_text(
+                c, block.text, "Helvetica", 10, page_width - (2 * margin)
+            )
+            y = ensure_page_space(
+                c, y, len(paragraph_lines) * 14, page_height, margin
+            )
+            for paragraph_line in paragraph_lines:
+                c.drawString(margin, y, paragraph_line)
+                y -= 14
+            y -= 2
+            continue
+
+        if block.kind == "bullet":
+            bullet_symbol = "\u2022"
+            bullet_x = margin + 4
+            text_x = margin + 20
+            c.setFont("Helvetica", 10)
+            bullet_lines = wrap_text(
+                c,
+                block.text,
+                "Helvetica",
+                10,
+                page_width - margin - text_x,
+            )
+            y = ensure_page_space(
+                c, y, (len(bullet_lines) * 14) + 2, page_height, margin
+            )
+            for line_index, bullet_line in enumerate(bullet_lines):
+                if line_index == 0:
+                    c.drawString(bullet_x, y, bullet_symbol)
+                c.drawString(text_x, y, bullet_line)
+                y -= 14
+            y -= 2
+            continue
+
+        if block.kind == "numbered":
+            number_x = margin + 4
+            text_x = margin + 24
+            c.setFont("Helvetica", 10)
+            numbered_lines = wrap_text(
+                c,
+                block.text,
+                "Helvetica",
+                10,
+                page_width - margin - text_x,
+            )
+            y = ensure_page_space(
+                c, y, (len(numbered_lines) * 14) + 2, page_height, margin
+            )
+            for line_index, numbered_line in enumerate(numbered_lines):
+                if line_index == 0:
+                    c.drawString(number_x, y, block.marker)
+                c.drawString(text_x, y, numbered_line)
+                y -= 14
+            y -= 2
+            continue
+
+        if block.kind == "image":
+            image_path = resolve_image_path(block.image_ref, screenshot_dir)
+            y = ensure_page_space(c, y, 220, page_height, margin)
+            y = draw_image(c, image_path, y, page_width, page_height, margin)
 
     c.save()
 
