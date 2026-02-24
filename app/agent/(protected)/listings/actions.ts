@@ -224,6 +224,29 @@ export async function submitAgentListingForReviewAction(
     redirect("/agent/subscription?error=subscription_required");
   }
 
+  const draftLocation = await prisma.listing.findFirst({
+    where: {
+      id: listingId,
+      agentId: user.agentId,
+      status: "DRAFT",
+    },
+    select: {
+      location: {
+        select: {
+          town: true,
+          localMunicipality: true,
+        },
+      },
+    },
+  });
+  if (
+    draftLocation &&
+    (!draftLocation.location.localMunicipality ||
+      !draftLocation.location.town.trim())
+  ) {
+    redirect(`/agent/listings/${listingId}?error=location_required`);
+  }
+
   try {
     const submitted = await submitAgentListingForReview(
       user.agentId,

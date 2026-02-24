@@ -41,8 +41,10 @@ export type AgentListingFormValues = {
   lng: string;
   province: string;
   district: string;
+  localMunicipality: string;
   town: string;
   area: string;
+  subArea: string;
 };
 
 type AgentListingInput = {
@@ -63,8 +65,10 @@ type AgentListingInput = {
   lng: number | null;
   province: string;
   district: string;
+  localMunicipality: string;
   town: string;
   area: string;
+  subArea: string;
 };
 
 const saleTypeValues = Object.values(SaleType);
@@ -88,8 +92,10 @@ export const emptyAgentListingFormValues: AgentListingFormValues = {
   lng: "",
   province: "Limpopo",
   district: "Vhembe",
+  localMunicipality: "",
   town: "",
   area: "",
+  subArea: "",
 };
 
 function readString(formData: FormData, key: string): string {
@@ -295,9 +301,23 @@ export function parseAgentListingForm(formData: FormData): {
     80,
     fieldErrors,
   );
+  const localMunicipality = validateOptionalString(
+    readString(formData, "localMunicipality"),
+    "localMunicipality",
+    2,
+    80,
+    fieldErrors,
+  );
   const area = validateRequiredString(
     readString(formData, "area"),
     "area",
+    2,
+    80,
+    fieldErrors,
+  );
+  const subArea = validateOptionalString(
+    readString(formData, "subArea"),
+    "subArea",
     2,
     80,
     fieldErrors,
@@ -379,8 +399,10 @@ export function parseAgentListingForm(formData: FormData): {
     ),
     province,
     district,
+    localMunicipality,
     town,
     area,
+    subArea,
   };
 
   return {
@@ -514,6 +536,13 @@ export function parseAgentListingDraftForm(formData: FormData): {
       80,
       fieldErrors,
     ),
+    localMunicipality: validateOptionalString(
+      readString(formData, "localMunicipality"),
+      "localMunicipality",
+      2,
+      80,
+      fieldErrors,
+    ),
     town: validateOptionalString(
       readString(formData, "town"),
       "town",
@@ -524,6 +553,13 @@ export function parseAgentListingDraftForm(formData: FormData): {
     area: validateOptionalString(
       readString(formData, "area"),
       "area",
+      2,
+      80,
+      fieldErrors,
+    ),
+    subArea: validateOptionalString(
+      readString(formData, "subArea"),
+      "subArea",
       2,
       80,
       fieldErrors,
@@ -543,8 +579,10 @@ async function getOrCreateLocationId(
     where: {
       province: input.province,
       district: input.district,
+      localMunicipality: input.localMunicipality || null,
       town: input.town,
       area: input.area,
+      subArea: input.subArea || null,
     },
     select: {
       id: true,
@@ -559,8 +597,10 @@ async function getOrCreateLocationId(
     data: {
       province: input.province,
       district: input.district,
+      localMunicipality: input.localMunicipality || null,
       town: input.town,
       area: input.area,
+      subArea: input.subArea || null,
     },
     select: {
       id: true,
@@ -693,6 +733,12 @@ export async function submitAgentListingForReview(
     if (imageCount < 3) {
       return false;
     }
+    if (
+      !draftListing.location.localMunicipality ||
+      !draftListing.location.town.trim()
+    ) {
+      return false;
+    }
 
     const validationFormData = new FormData();
     validationFormData.set("title", draftListing.title);
@@ -717,8 +763,13 @@ export async function submitAgentListingForReview(
     validationFormData.set("lng", draftListing.lng?.toString() ?? "");
     validationFormData.set("province", draftListing.location.province);
     validationFormData.set("district", draftListing.location.district);
+    validationFormData.set(
+      "localMunicipality",
+      draftListing.location.localMunicipality ?? "",
+    );
     validationFormData.set("town", draftListing.location.town);
     validationFormData.set("area", draftListing.location.area);
+    validationFormData.set("subArea", draftListing.location.subArea ?? "");
     validationFormData.set(
       "images",
       draftListing.listingImages.map((image) => image.url).join(", "),
@@ -769,7 +820,9 @@ export function mapListingToAgentFormValues(
     lng: listing.lng?.toString() ?? "",
     province: listing.location.province,
     district: listing.location.district,
+    localMunicipality: listing.location.localMunicipality ?? "",
     town: listing.location.town,
     area: listing.location.area,
+    subArea: listing.location.subArea ?? "",
   };
 }

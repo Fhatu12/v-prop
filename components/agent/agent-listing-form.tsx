@@ -35,6 +35,18 @@ type AgentListingFormProps = {
   csrfToken: string;
   values: AgentListingFormValues;
   action: ListingFormAction;
+  localMunicipalityOptions: Array<{
+    localMunicipality: string;
+    count: number;
+  }>;
+  townOptionsByMunicipality: Record<string, string[]>;
+  subAreaOptionsByLocation: Record<
+    string,
+    Array<{
+      subArea: string;
+      count: number;
+    }>
+  >;
   initialImages?: AgentListingImage[];
 };
 
@@ -117,8 +129,10 @@ function mapFieldToWizardStep(field: string): number {
     propertyType: 0,
     province: 1,
     district: 1,
+    localMunicipality: 1,
     town: 1,
     area: 1,
+    subArea: 1,
     addressText: 1,
     price: 2,
     erfSize: 2,
@@ -146,12 +160,27 @@ function getValidEnumValue<T extends string>(
   return values[0];
 }
 
+function toLabel(value: string): string {
+  return value
+    .split("-")
+    .filter(Boolean)
+    .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
+    .join(" ");
+}
+
+function getLocationKey(localMunicipality: string, town: string): string {
+  return `${localMunicipality}|${town}`;
+}
+
 export function AgentListingForm({
   mode,
   listingId,
   csrfToken,
   values,
   action,
+  localMunicipalityOptions,
+  townOptionsByMunicipality,
+  subAreaOptionsByLocation,
   initialImages = [],
 }: AgentListingFormProps) {
   const router = useRouter();
@@ -182,6 +211,11 @@ export function AgentListingForm({
   const [categoryValue, setCategoryValue] = useState<ListingCategory>(() =>
     getValidEnumValue(values.category, listingCategoryOptions),
   );
+  const [localMunicipalityValue, setLocalMunicipalityValue] = useState(
+    values.localMunicipality,
+  );
+  const [townValue, setTownValue] = useState(values.town);
+  const [subAreaValue, setSubAreaValue] = useState(values.subArea);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const visibleFieldErrors = {
@@ -205,7 +239,70 @@ export function AgentListingForm({
     setCategoryValue(
       getValidEnumValue(values.category, listingCategoryOptions),
     );
-  }, [values.category, values.propertyType, values.saleType, values.title]);
+    setLocalMunicipalityValue(values.localMunicipality);
+    setTownValue(values.town);
+    setSubAreaValue(values.subArea);
+  }, [
+    values.category,
+    values.localMunicipality,
+    values.propertyType,
+    values.saleType,
+    values.subArea,
+    values.title,
+    values.town,
+  ]);
+
+  const allTownOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          Object.values(townOptionsByMunicipality).flatMap((towns) => towns),
+        ),
+      ).sort((left, right) => left.localeCompare(right)),
+    [townOptionsByMunicipality],
+  );
+
+  const availableTownOptions = useMemo(() => {
+    const scopedOptions = !localMunicipalityValue
+      ? allTownOptions
+      : (townOptionsByMunicipality[localMunicipalityValue] ?? []);
+
+    if (townValue && !scopedOptions.includes(townValue)) {
+      return [...scopedOptions, townValue].sort((left, right) =>
+        left.localeCompare(right),
+      );
+    }
+
+    return scopedOptions;
+  }, [
+    allTownOptions,
+    localMunicipalityValue,
+    townOptionsByMunicipality,
+    townValue,
+  ]);
+
+  const availableSubAreaOptions = useMemo(() => {
+    const scopedOptions =
+      localMunicipalityValue && townValue
+        ? (subAreaOptionsByLocation[
+            getLocationKey(localMunicipalityValue, townValue)
+          ] ?? [])
+        : [];
+
+    if (
+      subAreaValue &&
+      !scopedOptions.some((option) => option.subArea === subAreaValue)
+    ) {
+      return [...scopedOptions, { subArea: subAreaValue, count: 0 }];
+    }
+
+    return scopedOptions;
+  }, [
+    localMunicipalityValue,
+    subAreaOptionsByLocation,
+    subAreaValue,
+    townValue,
+  ]);
 
   useEffect(() => {
     if (mode !== "edit" || !listingId || typeof window === "undefined") {
@@ -347,8 +444,10 @@ export function AgentListingForm({
       saleType: valueOf("saleType"),
       category: valueOf("category"),
       propertyType: valueOf("propertyType"),
+      localMunicipality: valueOf("localMunicipality"),
       town: valueOf("town"),
       area: valueOf("area"),
+      subArea: valueOf("subArea"),
       addressText: valueOf("addressText"),
       price: valueOf("price"),
       bedrooms: valueOf("bedrooms"),
@@ -629,14 +728,52 @@ export function AgentListingForm({
             <ErrorText fieldErrors={state.fieldErrors} field="district" />
           </label>
           <label className="space-y-1 text-sm">
+            <span className="font-medium">Local Municipality</span>
+            <select
+              name="localMunicipality"
+              value={localMunicipalityValue}
+              onChange={(event) => {
+                setLocalMunicipalityValue(event.target.value);
+                setTownValue("");
+                setSubAreaValue("");
+              }}
+              required={mode === "create"}
+              className={uiInputClass}
+            >
+              <option value="">Select municipality</option>
+              {localMunicipalityOptions.map((option) => (
+                <option
+                  key={option.localMunicipality}
+                  value={option.localMunicipality}
+                >
+                  {toLabel(option.localMunicipality)} ({option.count})
+                </option>
+              ))}
+            </select>
+            <ErrorText
+              fieldErrors={state.fieldErrors}
+              field="localMunicipality"
+            />
+          </label>
+          <label className="space-y-1 text-sm">
             <span className="font-medium">Town</span>
-            <input
+            <select
               name="town"
-              defaultValue={values.town}
-              maxLength={80}
+              value={townValue}
+              onChange={(event) => {
+                setTownValue(event.target.value);
+                setSubAreaValue("");
+              }}
               required
               className={uiInputClass}
-            />
+            >
+              <option value="">Select town</option>
+              {availableTownOptions.map((townOption) => (
+                <option key={townOption} value={townOption}>
+                  {townOption}
+                </option>
+              ))}
+            </select>
             <ErrorText fieldErrors={state.fieldErrors} field="town" />
           </label>
           <label className="space-y-1 text-sm">
@@ -650,6 +787,27 @@ export function AgentListingForm({
             />
             <ErrorText fieldErrors={state.fieldErrors} field="area" />
           </label>
+          {availableSubAreaOptions.length > 0 ? (
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">Sub-area (optional)</span>
+              <select
+                name="subArea"
+                value={subAreaValue}
+                onChange={(event) => setSubAreaValue(event.target.value)}
+                className={uiInputClass}
+              >
+                <option value="">Select sub-area</option>
+                {availableSubAreaOptions.map((option) => (
+                  <option key={option.subArea} value={option.subArea}>
+                    {toLabel(option.subArea)} ({option.count})
+                  </option>
+                ))}
+              </select>
+              <ErrorText fieldErrors={state.fieldErrors} field="subArea" />
+            </label>
+          ) : (
+            <input type="hidden" name="subArea" value={subAreaValue} />
+          )}
         </div>
       </section>
 
@@ -877,7 +1035,12 @@ export function AgentListingForm({
           </p>
           <p className="text-sm">
             <span className="font-medium">Location:</span>{" "}
-            {[previewValues.town, previewValues.area]
+            {[
+              previewValues.localMunicipality,
+              previewValues.town,
+              previewValues.area,
+              previewValues.subArea,
+            ]
               .filter(Boolean)
               .join(", ") || "Not set"}
           </p>

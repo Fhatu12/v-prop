@@ -383,6 +383,16 @@ export type VhembeSubAreaDirectoryEntry = {
   totalCount: number;
 };
 
+export type LocalMunicipalityOption = {
+  localMunicipality: string;
+  count: number;
+};
+
+export type SubAreaOption = {
+  subArea: string;
+  count: number;
+};
+
 export function buildAreaPath(
   basePath: "/for-sale" | "/to-rent",
   routeEntry: TownRouteMapEntry,
@@ -805,6 +815,120 @@ export async function resolveTownBySlug(
   );
 
   return matchedEntry ?? null;
+}
+
+export async function getLocalMunicipalityOptions(): Promise<
+  LocalMunicipalityOption[]
+> {
+  const locations = await prisma.location.findMany({
+    where: {
+      localMunicipality: {
+        not: null,
+      },
+    },
+    select: {
+      localMunicipality: true,
+      town: true,
+    },
+    distinct: ["localMunicipality", "town"],
+    orderBy: [{ localMunicipality: "asc" }, { town: "asc" }],
+  });
+
+  const countsByMunicipality = locations.reduce<Record<string, Set<string>>>(
+    (accumulator, location) => {
+      if (!location.localMunicipality) {
+        return accumulator;
+      }
+
+      if (!accumulator[location.localMunicipality]) {
+        accumulator[location.localMunicipality] = new Set<string>();
+      }
+
+      accumulator[location.localMunicipality].add(location.town);
+      return accumulator;
+    },
+    {},
+  );
+
+  return Object.entries(countsByMunicipality)
+    .map(([localMunicipality, towns]) => ({
+      localMunicipality,
+      count: towns.size,
+    }))
+    .sort((left, right) =>
+      left.localMunicipality.localeCompare(right.localMunicipality),
+    );
+}
+
+export async function getSubAreaOptions(
+  localMunicipality: string,
+  town: string,
+): Promise<SubAreaOption[]> {
+  if (!localMunicipality || !town) {
+    return [];
+  }
+
+  const [subAreaLocations, listingRows] = await Promise.all([
+    prisma.location.findMany({
+      where: {
+        localMunicipality,
+        town,
+        subArea: {
+          not: null,
+        },
+      },
+      select: {
+        subArea: true,
+      },
+      distinct: ["subArea"],
+      orderBy: [{ subArea: "asc" }],
+    }),
+    prisma.listing.findMany({
+      where: {
+        location: {
+          is: {
+            localMunicipality,
+            town,
+            subArea: {
+              not: null,
+            },
+          },
+        },
+      },
+      select: {
+        location: {
+          select: {
+            subArea: true,
+          },
+        },
+      },
+    }),
+  ]);
+
+  const listingCounts = listingRows.reduce<Record<string, number>>(
+    (accumulator, listing) => {
+      const subArea = listing.location.subArea;
+      if (!subArea) {
+        return accumulator;
+      }
+
+      accumulator[subArea] = (accumulator[subArea] ?? 0) + 1;
+      return accumulator;
+    },
+    {},
+  );
+
+  return subAreaLocations.reduce<SubAreaOption[]>((accumulator, location) => {
+    if (!location.subArea) {
+      return accumulator;
+    }
+
+    accumulator.push({
+      subArea: location.subArea,
+      count: listingCounts[location.subArea] ?? 0,
+    });
+    return accumulator;
+  }, []);
 }
 
 export async function resolveLocationFromSlugs(
