@@ -31,6 +31,61 @@ type SeedListing = {
   agentKey: string;
 };
 
+type IdpSubAreaEntry = {
+  slug: string;
+  name: string;
+};
+
+function toSlug(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
+const vhembeIdpSubAreaMap: Record<string, Record<string, IdpSubAreaEntry[]>> = {
+  makhado: {
+    "louis-trichardt-makhado": [
+      { slug: "tshakhuma", name: "Tshakhuma" },
+      { slug: "dzanani", name: "Dzanani" },
+      { slug: "vuwani", name: "Vuwani" },
+      { slug: "elim", name: "Elim" },
+      { slug: "waterval", name: "Waterval" },
+      { slug: "nzhelele", name: "Nzhelele" },
+    ],
+  },
+  thulamela: {
+    thohoyandou: [
+      { slug: "sibasa", name: "Sibasa" },
+      { slug: "muledane", name: "Muledane" },
+      { slug: "maniini", name: "Maniini" },
+      { slug: "tshisahulu", name: "Tshisahulu" },
+      { slug: "lukau", name: "Lukau" },
+      { slug: "mavhunga", name: "Mavhunga" },
+    ],
+  },
+  musina: {
+    musina: [
+      { slug: "nancefield", name: "Nancefield" },
+      { slug: "town-centre", name: "Town Centre" },
+      { slug: "madimbo", name: "Madimbo" },
+      { slug: "tshamutumbu", name: "Tshamutumbu" },
+      { slug: "folovhodwe", name: "Folovhodwe" },
+      { slug: "bohwana", name: "Bohwana" },
+    ],
+  },
+  "collins-chabane": {
+    malamulele: [
+      { slug: "section-a", name: "Section A" },
+      { slug: "section-c", name: "Section C" },
+      { slug: "section-e", name: "Section E" },
+      { slug: "xipamanine", name: "Xipamanine" },
+      { slug: "gumbani", name: "Gumbani" },
+      { slug: "riyani", name: "Riyani" },
+    ],
+  },
+};
+
 const houseListingImagePaths = [
   "/images/listings/houses/house-01.jpg",
   "/images/listings/houses/house-02.jpg",
@@ -107,7 +162,6 @@ async function main() {
         localMunicipality: "thulamela",
         town: "Thohoyandou",
         area: "Sibasa",
-        subArea: "sibasa",
       },
     }),
     prisma.location.create({
@@ -117,7 +171,6 @@ async function main() {
         localMunicipality: "thulamela",
         town: "Thohoyandou",
         area: "Maniini",
-        subArea: "muledane",
       },
     }),
     prisma.location.create({
@@ -127,7 +180,6 @@ async function main() {
         localMunicipality: "makhado",
         town: "Louis Trichardt (Makhado)",
         area: "Newtown",
-        subArea: "tshakhuma",
       },
     }),
     prisma.location.create({
@@ -137,7 +189,6 @@ async function main() {
         localMunicipality: "makhado",
         town: "Louis Trichardt (Makhado)",
         area: "Songozwi",
-        subArea: "dzanani",
       },
     }),
     prisma.location.create({
@@ -196,6 +247,78 @@ async function main() {
       location,
     ]),
   );
+  const locationByCompositeKey = new Map(
+    locations.map((location) => [
+      [
+        location.province,
+        location.district,
+        location.localMunicipality ?? "",
+        location.town,
+        location.area,
+        location.subArea ?? "",
+      ].join("|"),
+      location,
+    ]),
+  );
+  const subAreaRoundRobinByTown = new Map<string, number>();
+  const seededSubAreasByTown = new Map<string, Set<string>>();
+
+  async function resolveListingLocationId(
+    locationKey: string,
+  ): Promise<string> {
+    const baseLocation = locationByKey[locationKey];
+    if (!baseLocation) {
+      throw new Error(`Unknown location key in seed listing: ${locationKey}`);
+    }
+
+    const localMunicipality = baseLocation.localMunicipality ?? "";
+    const townSlug = toSlug(baseLocation.town);
+    const subAreaCandidates =
+      vhembeIdpSubAreaMap[localMunicipality]?.[townSlug] ?? [];
+
+    if (subAreaCandidates.length === 0) {
+      return baseLocation.id;
+    }
+
+    const roundRobinKey = `${localMunicipality}|${townSlug}`;
+    const currentIndex = subAreaRoundRobinByTown.get(roundRobinKey) ?? 0;
+    const selectedSubArea =
+      subAreaCandidates[currentIndex % subAreaCandidates.length];
+    subAreaRoundRobinByTown.set(roundRobinKey, currentIndex + 1);
+
+    const summaryKey = `${localMunicipality}|${baseLocation.town}`;
+    if (!seededSubAreasByTown.has(summaryKey)) {
+      seededSubAreasByTown.set(summaryKey, new Set<string>());
+    }
+    seededSubAreasByTown.get(summaryKey)?.add(selectedSubArea.slug);
+
+    const compositeKey = [
+      baseLocation.province,
+      baseLocation.district,
+      localMunicipality,
+      baseLocation.town,
+      baseLocation.area,
+      selectedSubArea.slug,
+    ].join("|");
+
+    const cachedLocation = locationByCompositeKey.get(compositeKey);
+    if (cachedLocation) {
+      return cachedLocation.id;
+    }
+
+    const createdLocation = await prisma.location.create({
+      data: {
+        province: baseLocation.province,
+        district: baseLocation.district,
+        localMunicipality: baseLocation.localMunicipality,
+        town: baseLocation.town,
+        area: baseLocation.area,
+        subArea: selectedSubArea.slug,
+      },
+    });
+    locationByCompositeKey.set(compositeKey, createdLocation);
+    return createdLocation.id;
+  }
 
   const agentByKey = Object.fromEntries(
     agents.map((agent) => [agent.email.split("@")[0], agent]),
@@ -556,7 +679,7 @@ async function main() {
   ];
 
   await Promise.all(
-    listings.map((listing, listingIndex) => {
+    listings.map(async (listing, listingIndex) => {
       const seededImages = getSeedListingImages(listing.category, listingIndex);
       return prisma.listing.create({
         data: {
@@ -589,12 +712,20 @@ async function main() {
                 ? new Date("2026-01-12T09:00:00Z")
                 : null,
           status: listing.status,
-          locationId: locationByKey[listing.locationKey].id,
+          locationId: await resolveListingLocationId(listing.locationKey),
           agentId: agentByKey[listing.agentKey].id,
         },
       });
     }),
   );
+
+  const seededSubAreaExamples = Array.from(seededSubAreasByTown.entries())
+    .sort(([left], [right]) => left.localeCompare(right))
+    .slice(0, 2)
+    .map(([townKey, subAreas]) => `${townKey} (${subAreas.size})`)
+    .join("; ");
+
+  console.log(`Seeded subArea samples: ${seededSubAreaExamples}`);
 
   await prisma.development.createMany({
     data: [

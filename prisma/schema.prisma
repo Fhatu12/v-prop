@@ -47,13 +47,16 @@ model Location {
   id        String    @id @default(cuid())
   province  String
   district  String
+  localMunicipality String?
   town      String
   area      String
+  subArea   String?
   createdAt DateTime  @default(now())
   listings  Listing[]
 
   @@index([province, district, town])
   @@index([town, area])
+  @@index([province, district, localMunicipality, town])
 }
 
 model Agent {

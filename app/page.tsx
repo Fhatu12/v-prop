@@ -121,9 +121,17 @@ export default async function HomePage() {
       <SearchForm towns={towns} townRouteMap={townRouteMap} />
 
       <section className={uiSectionCardClass}>
-        <h2 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
-          Browse by area
-        </h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
+            Browse by area
+          </h2>
+          <Link
+            href="/areas/limpopo/vhembe"
+            className="text-sm font-medium text-[var(--brand)]"
+          >
+            Browse areas
+          </Link>
+        </div>
         <p className="mt-2 text-sm leading-relaxed text-[color:var(--muted-foreground)]">
           Quick links by town to jump straight into listing results.
         </p>

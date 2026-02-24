@@ -4,7 +4,7 @@ import { isAgentAuthenticated } from "@/lib/agent-auth-server";
 const navItems = [
   { label: "Buy", href: "/for-sale" },
   { label: "Rent", href: "/to-rent" },
-  { label: "Areas", href: "/areas" },
+  { label: "Areas", href: "/areas/limpopo/vhembe" },
   { label: "Commercial", href: "/commercial/for-sale" },
   { label: "Developments", href: "/developments" },
   { label: "Agents", href: "/estate-agents" },
