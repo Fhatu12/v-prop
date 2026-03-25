@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "screenshots:guide": "tsx scripts/screenshots.ts",
-    "sellers-guide:pdf": "py scripts/exportSellersGuidePdf.py",
+    "sellers-guide:pdf": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-python.ps1 scripts/exportSellersGuidePdf.py",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev --name init",
     "prisma:seed": "prisma db seed"
