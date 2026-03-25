@@ -144,7 +144,10 @@ export function SectionCarousel({ images }: SectionCarouselProps) {
   const activeImage = images[activeIndex];
 
   return (
-    <section className={`overflow-hidden ${uiCardClass}`}>
+    <section
+      suppressHydrationWarning
+      className={`overflow-hidden ${uiCardClass}`}
+    >
       <div
         ref={viewportRef}
         onTouchStart={onTouchStart}
@@ -196,7 +199,7 @@ export function SectionCarousel({ images }: SectionCarouselProps) {
       <div className="flex items-center justify-center gap-2 p-3">
         {images.map((image, index) => (
           <button
-            key={image.src}
+            key={`${image.src}-${index}`}
             type="button"
             onClick={() => setActiveIndex(index)}
             aria-label={`Show image ${index + 1}`}

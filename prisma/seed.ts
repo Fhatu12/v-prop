@@ -5,6 +5,8 @@ import {
   SaleType,
 } from "@prisma/client";
 import { hash } from "bcryptjs";
+import { existsSync } from "node:fs";
+import path from "node:path";
 
 const prisma = new PrismaClient();
 
@@ -204,6 +206,19 @@ const commercialListingImagePaths = [
   "/images/listings/commercial/commercial-08.jpg",
 ];
 
+const localSeedFallbackImagePath = "/images/placeholders/placeholder-land.jpg";
+const publicDirectoryPath = path.resolve(process.cwd(), "public");
+
+function resolveSeedImagePath(imagePath: string): string {
+  const normalizedPath = imagePath.trim();
+  if (!normalizedPath.startsWith("/images/")) {
+    return localSeedFallbackImagePath;
+  }
+
+  const absolutePath = path.join(publicDirectoryPath, normalizedPath.slice(1));
+  return existsSync(absolutePath) ? normalizedPath : localSeedFallbackImagePath;
+}
+
 function getDicebearFunEmojiAvatarUrl(seed: string): string {
   return `https://api.dicebear.com/9.x/fun-emoji/svg?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&eyes=cute,wink,wink2,stars&mouth=wideSmile,smileTeeth,lilSmile,smileLol`;
 }
@@ -226,6 +241,34 @@ function getSeedListingImages(
     sourceImages[(startIndex + 2) % sourceImages.length],
     sourceImages[(startIndex + 3) % sourceImages.length],
   ];
+}
+
+function getResolvedSeedListingImages(
+  listing: SeedListing,
+  listingIndex: number,
+): string[] {
+  const fallbackImages = getSeedListingImages(listing.category, listingIndex).map(
+    resolveSeedImagePath,
+  );
+
+  const hasLocalImagePaths = listing.images.some((imagePath) =>
+    imagePath.trim().startsWith("/images/"),
+  );
+  if (!hasLocalImagePaths) {
+    return fallbackImages;
+  }
+
+  const preferredImages = listing.images
+    .map(resolveSeedImagePath)
+    .filter((imagePath, index, allImagePaths) => {
+      if (imagePath === localSeedFallbackImagePath) {
+        return false;
+      }
+      return allImagePaths.indexOf(imagePath) === index;
+    });
+
+  const mergedImages = [...preferredImages, ...fallbackImages];
+  return mergedImages.slice(0, 4);
 }
 
 async function main() {
@@ -829,7 +872,7 @@ async function main() {
 
   await Promise.all(
     listings.map(async (listing, listingIndex) => {
-      const seededImages = getSeedListingImages(listing.category, listingIndex);
+      const seededImages = getResolvedSeedListingImages(listing, listingIndex);
       return prisma.listing.create({
         data: {
           title: listing.title,

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ListingStatus } from "@prisma/client";
 import Image from "next/image";
 import Link from "next/link";
+import heroRuralSettlementImage from "@/public/images/hero/hero-rural-settlement.jpg";
 import { ListingCard } from "@/components/listing-card";
 import { SearchForm } from "@/components/search-form";
 import { uiCardClass, uiSectionCardClass } from "@/components/ui";
@@ -126,7 +127,7 @@ export default async function HomePage() {
         className={`relative min-h-[280px] overflow-hidden sm:min-h-[320px] ${uiSectionCardClass}`}
       >
         <Image
-          src="/images/hero/hero-rural-settlement.jpg"
+          src={heroRuralSettlementImage}
           alt="Rural settlement and landscape in Vhembe"
           fill
           priority
