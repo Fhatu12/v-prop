@@ -7,10 +7,11 @@ import { SearchForm } from "@/components/search-form";
 import { uiCardClass, uiSectionCardClass } from "@/components/ui";
 import {
   buildAreaPath,
-  getAreaDrilldown,
   getTownOptions,
   getTownRouteMap,
+  getVhembeLocalMunicipalityDirectory,
   type ListingWithRelations,
+  type TownRouteMapEntry,
   toSlug,
 } from "@/lib/listings";
 import { prisma } from "@/lib/prisma";
@@ -22,17 +23,45 @@ export const metadata: Metadata = {
 };
 
 const fallbackDrilldown: Record<string, string[]> = {
-  Thohoyandou: ["Sibasa", "Maniini"],
-  "Louis Trichardt (Makhado)": ["Newtown", "Songozwi"],
-  Musina: ["Nancefield"],
-  Malamulele: ["Section E"],
+  Thohoyandou: [],
+  "Louis Trichardt (Makhado)": [],
+  Musina: [],
+  Malamulele: [],
 };
+
+type MunicipalityDirectoryItem = {
+  localMunicipality: string;
+  localMunicipalitySlug: string;
+  listingCount: number;
+  townCount: number;
+};
+
+const fallbackMunicipalities: MunicipalityDirectoryItem[] = [
+  {
+    localMunicipality: "Makhado",
+    localMunicipalitySlug: toSlug("Makhado"),
+    listingCount: 0,
+    townCount: 0,
+  },
+  {
+    localMunicipality: "Thulamela",
+    localMunicipalitySlug: toSlug("Thulamela"),
+    listingCount: 0,
+    townCount: 0,
+  },
+  {
+    localMunicipality: "Collins Chabane",
+    localMunicipalitySlug: toSlug("Collins Chabane"),
+    listingCount: 0,
+    townCount: 0,
+  },
+];
 
 export default async function HomePage() {
   let towns = Object.keys(fallbackDrilldown);
-  let areaDrilldown = fallbackDrilldown;
   let featuredListings: ListingWithRelations[] = [];
-  let townRouteMap = Object.fromEntries(
+  let municipalities = fallbackMunicipalities;
+  let townRouteMap: Record<string, TownRouteMapEntry> = Object.fromEntries(
     towns.map((town) => [
       town,
       {
@@ -47,10 +76,11 @@ export default async function HomePage() {
   );
 
   try {
-    const [townOptions, areaOptions, townRoutes, featured] = await Promise.all([
+    const [townOptions, townRoutes, municipalityDirectory, featured] =
+      await Promise.all([
       getTownOptions(),
-      getAreaDrilldown(),
       getTownRouteMap(),
+      getVhembeLocalMunicipalityDirectory(),
       prisma.listing.findMany({
         where: {
           featured: true,
@@ -74,18 +104,21 @@ export default async function HomePage() {
       towns = townOptions;
     }
 
-    if (Object.keys(areaOptions).length > 0) {
-      areaDrilldown = areaOptions;
-    }
-
     if (Object.keys(townRoutes).length > 0) {
       townRouteMap = townRoutes;
+    }
+
+    if (municipalityDirectory.length > 0) {
+      municipalities = municipalityDirectory;
     }
 
     featuredListings = featured;
   } catch {
     // If the database is not ready yet, keep rendering with fallback content.
   }
+
+  const curatedMunicipalities = municipalities.slice(0, 3);
+  const curatedTowns = towns.slice(0, 6);
 
   return (
     <main className="space-y-8">
@@ -106,68 +139,154 @@ export default async function HomePage() {
         />
         <div className="relative z-10 max-w-3xl py-6 sm:py-10">
           <p className="text-sm font-semibold uppercase tracking-wide text-[color:var(--primary-foreground)]">
-            Vhembe, Limpopo
+            Search homes in Vhembe, Limpopo
           </p>
           <h1 className="font-serif mt-2 text-4xl font-semibold tracking-tight text-[color:var(--primary-foreground)] sm:text-5xl">
-            v-property for Vhembe homes, rentals, farms, and land
+            Start with location, then narrow to the right property
           </h1>
           <p className="mt-3 max-w-3xl text-base leading-relaxed text-[color:var(--primary-foreground)]">
-            Browse local listings with practical filters and area drilldown
-            navigation built for rural to semi-rural communities.
+            Search by buy or rent, then drill down from municipality to town
+            and sub-area.
           </p>
+          <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium text-[color:var(--primary-foreground)]/90">
+            <span className="rounded-full border border-white/40 bg-white/10 px-3 py-1">
+              Limpopo
+            </span>
+            <span className="rounded-full border border-white/40 bg-white/10 px-3 py-1">
+              Vhembe
+            </span>
+            <span className="rounded-full border border-white/40 bg-white/10 px-3 py-1">
+              Local Municipality
+            </span>
+            <span className="rounded-full border border-white/40 bg-white/10 px-3 py-1">
+              Town
+            </span>
+            <span className="rounded-full border border-white/40 bg-white/10 px-3 py-1">
+              Sub-area
+            </span>
+          </div>
         </div>
       </section>
 
       <SearchForm towns={towns} townRouteMap={townRouteMap} />
 
-      <section className={uiSectionCardClass}>
+      <section className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
-            Browse by area
+            Explore Vhembe quickly
           </h2>
           <Link
             href="/areas/limpopo/vhembe"
             className="text-sm font-medium text-[var(--brand)]"
           >
-            Browse areas
+            Full area directory
           </Link>
         </div>
-        <p className="mt-2 text-sm leading-relaxed text-[color:var(--muted-foreground)]">
-          Quick links by town to jump straight into listing results.
-        </p>
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
-          {Object.entries(areaDrilldown).map(([town, areas]) => (
-            <article
-              key={town}
-              className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] p-4 shadow-sm"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
-                  {town}
-                </h3>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <article className={`space-y-3 ${uiSectionCardClass}`}>
+            <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
+              Browse by goal
+            </h3>
+            <p className="text-sm text-[color:var(--muted-foreground)]">
+              Jump straight to the route that matches your intent.
+            </p>
+            <div className="flex flex-col gap-2 text-sm">
+              <Link href="/for-sale" className="font-medium text-[var(--brand)]">
+                Buy homes and land
+              </Link>
+              <Link href="/to-rent" className="font-medium text-[var(--brand)]">
+                Rent homes and apartments
+              </Link>
+              <Link
+                href="/commercial/for-sale"
+                className="font-medium text-[var(--brand)]"
+              >
+                Commercial property
+              </Link>
+              <Link
+                href="/estate-agents"
+                className="font-medium text-[var(--brand)]"
+              >
+                Find estate agents
+              </Link>
+            </div>
+          </article>
+
+          <article className={`space-y-3 ${uiSectionCardClass}`}>
+            <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
+              Municipality overview
+            </h3>
+            <p className="text-sm text-[color:var(--muted-foreground)]">
+              Start at municipality level, then drill down into towns.
+            </p>
+            <div className="space-y-2">
+              {curatedMunicipalities.map((entry) => (
                 <Link
-                  href={
-                    townRouteMap[town]
-                      ? buildAreaPath("/for-sale", townRouteMap[town])
-                      : `/for-sale?town=${encodeURIComponent(town)}`
-                  }
-                  className="text-sm font-medium text-[var(--brand)]"
+                  key={entry.localMunicipalitySlug}
+                  href={`/areas/limpopo/vhembe/${entry.localMunicipalitySlug}`}
+                  className="flex items-center justify-between rounded-xl border border-[color:var(--border)] bg-[color:var(--muted)] px-3 py-2 text-sm transition hover:border-[color:var(--accent)]"
                 >
-                  View listings
-                </Link>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {areas.map((area) => (
-                  <span
-                    key={`${town}-${area}`}
-                    className="rounded-full border border-[color:var(--border)] bg-[color:var(--muted)] px-3 py-1 text-xs text-[color:var(--muted-foreground)]"
-                  >
-                    {area}
+                  <span className="font-medium text-[color:var(--foreground)]">
+                    {entry.localMunicipality}
                   </span>
-                ))}
-              </div>
-            </article>
-          ))}
+                  <span className="text-xs text-[color:var(--muted-foreground)]">
+                    {entry.townCount} towns
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </article>
+
+          <article className={`space-y-3 ${uiSectionCardClass}`}>
+            <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
+              Town shortcuts
+            </h3>
+            <p className="text-sm text-[color:var(--muted-foreground)]">
+              Use quick links for common buy/rent searches by town.
+            </p>
+            <div className="space-y-2">
+              {curatedTowns.map((town) => {
+                const routeEntry = townRouteMap[town];
+                const areaHref = routeEntry?.localMunicipalitySlug
+                  ? `/areas/limpopo/vhembe/${routeEntry.localMunicipalitySlug}/${routeEntry.townSlug}`
+                  : `/areas/${routeEntry ? routeEntry.townSlug : toSlug(town)}`;
+                const buyHref = routeEntry
+                  ? buildAreaPath("/for-sale", routeEntry)
+                  : `/for-sale?town=${encodeURIComponent(town)}`;
+                const rentHref = routeEntry
+                  ? buildAreaPath("/to-rent", routeEntry)
+                  : `/to-rent?town=${encodeURIComponent(town)}`;
+
+                return (
+                  <div
+                    key={town}
+                    className="rounded-xl border border-[color:var(--border)] bg-[color:var(--muted)] px-3 py-2"
+                  >
+                    <p className="text-sm font-medium text-[color:var(--foreground)]">
+                      {town}
+                    </p>
+                    <div className="mt-1 flex flex-wrap gap-2 text-xs">
+                      <Link href={buyHref} className="font-medium text-[var(--brand)]">
+                        Buy
+                      </Link>
+                      <Link
+                        href={rentHref}
+                        className="font-medium text-[var(--brand)]"
+                      >
+                        Rent
+                      </Link>
+                      <Link
+                        href={areaHref}
+                        className="font-medium text-[var(--brand)]"
+                      >
+                        Area
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </article>
         </div>
       </section>
 

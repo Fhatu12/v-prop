@@ -5,9 +5,8 @@ const navItems = [
   { label: "Buy", href: "/for-sale" },
   { label: "Rent", href: "/to-rent" },
   { label: "Areas", href: "/areas/limpopo/vhembe" },
-  { label: "Commercial", href: "/commercial/for-sale" },
-  { label: "Developments", href: "/developments" },
   { label: "Agents", href: "/estate-agents" },
+  { label: "Contact", href: "/contact" },
 ];
 
 export async function SiteNav() {
@@ -15,30 +14,32 @@ export async function SiteNav() {
 
   return (
     <header className="border-b border-[color:var(--border)] bg-[color:var(--card)]">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-5 sm:px-6">
-        <Link
-          href="/"
-          className="font-serif text-2xl font-semibold tracking-tight text-[color:var(--primary)]"
-        >
-          v-property
-        </Link>
-        <nav className="flex flex-wrap items-center gap-2 text-sm font-medium text-[color:var(--muted-foreground)] sm:gap-4">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="rounded-md px-3 py-1.5 transition hover:bg-[color:var(--muted)] hover:text-[color:var(--foreground)]"
-            >
-              {item.label}
-            </Link>
-          ))}
+      <div className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/"
+            className="font-serif text-2xl font-semibold tracking-tight text-[color:var(--primary)]"
+          >
+            v-property
+          </Link>
+          <nav className="order-3 flex w-full flex-wrap items-center gap-2 text-sm font-medium text-[color:var(--muted-foreground)] sm:order-2 sm:w-auto sm:flex-1 sm:justify-center sm:gap-4">
+            {navItems.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="rounded-md px-3 py-1.5 transition hover:bg-[color:var(--muted)] hover:text-[color:var(--foreground)]"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
           <Link
             href={isAgentLoggedIn ? "/agent" : "/agent/login"}
-            className="rounded-md px-3 py-1.5 transition hover:bg-[color:var(--muted)] hover:text-[color:var(--foreground)]"
+            className="order-2 rounded-md border border-[color:var(--border)] px-3 py-1.5 text-sm font-medium text-[color:var(--foreground)] transition hover:bg-[color:var(--muted)] sm:order-3"
           >
-            {isAgentLoggedIn ? "Agent Portal" : "Agent login"}
+            {isAgentLoggedIn ? "Agent Portal" : "Agent Login"}
           </Link>
-        </nav>
+        </div>
       </div>
     </header>
   );
