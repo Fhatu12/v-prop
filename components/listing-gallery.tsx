@@ -39,6 +39,18 @@ export function ListingGallery({
 
   const activeImage = images[activeIndex] ?? images[0];
 
+  function showPrevious(): void {
+    setActiveIndex((currentIndex) =>
+      currentIndex === 0 ? maxIndex : currentIndex - 1,
+    );
+  }
+
+  function showNext(): void {
+    setActiveIndex((currentIndex) =>
+      currentIndex === maxIndex ? 0 : currentIndex + 1,
+    );
+  }
+
   return (
     <section className="space-y-3">
       <div
@@ -51,10 +63,34 @@ export function ListingGallery({
           sizes="100vw"
           className="object-cover"
         />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent" />
+        <div className="absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white">
+          {activeIndex + 1} / {images.length}
+        </div>
+        {images.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={showPrevious}
+              className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full border border-white/40 bg-black/45 px-3 py-1 text-sm font-semibold text-white transition hover:bg-black/60"
+              aria-label="Previous photo"
+            >
+              {"<"}
+            </button>
+            <button
+              type="button"
+              onClick={showNext}
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-white/40 bg-black/45 px-3 py-1 text-sm font-semibold text-white transition hover:bg-black/60"
+              aria-label="Next photo"
+            >
+              {">"}
+            </button>
+          </>
+        )}
       </div>
 
       {images.length > 1 && (
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
           {images.map((image, index) => {
             const isActive = index === activeIndex;
             return (
@@ -66,7 +102,7 @@ export function ListingGallery({
                 className={`relative h-20 overflow-hidden rounded-md transition focus-visible:outline-none ${
                   isActive
                     ? "ring-2 ring-[color:var(--ring)]"
-                    : "border border-[color:var(--border)] hover:brightness-95"
+                    : "border border-[color:var(--border)] opacity-90 hover:brightness-95"
                 }`}
               >
                 <Image
