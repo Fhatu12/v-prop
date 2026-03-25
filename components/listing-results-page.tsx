@@ -337,14 +337,18 @@ export async function ListingResultsPage({
         </aside>
 
         <div className="space-y-4">
-          <section className={`p-4 ${uiCardClass}`}>
+          <section className={`p-5 ${uiCardClass}`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm font-medium text-[color:var(--foreground)]">
                 {pagination.totalCount} listing
                 {pagination.totalCount === 1 ? "" : "s"} found
               </p>
 
-              <form action={pathname} method="get" className="flex gap-2">
+              <form
+                action={pathname}
+                method="get"
+                className="flex flex-wrap items-center gap-2"
+              >
                 {filters.town && (
                   <input type="hidden" name="town" value={filters.town} />
                 )}
@@ -403,13 +407,18 @@ export async function ListingResultsPage({
                 </button>
               </form>
             </div>
+            {listings.length > 0 ? (
+              <p className="mt-2 text-xs text-[color:var(--muted-foreground)]">
+                Showing {listings.length} on this page
+              </p>
+            ) : null}
 
             {activeFilterLabels.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {activeFilterLabels.map((label) => (
                   <span
                     key={label}
-                    className="rounded-full bg-[color:var(--accent)] px-3 py-1 text-xs font-medium text-[color:var(--accent-foreground)]"
+                    className="rounded-full border border-[color:var(--border)] bg-[color:var(--muted)] px-3 py-1 text-xs font-medium text-[color:var(--muted-foreground)]"
                   >
                     {label}
                   </span>
@@ -432,7 +441,7 @@ export async function ListingResultsPage({
               </p>
             </section>
           ) : (
-            <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <section className="grid auto-rows-fr gap-5 md:grid-cols-2 xl:grid-cols-3">
               {listings.map((listing) => (
                 <ListingCard key={listing.id} listing={listing} />
               ))}
