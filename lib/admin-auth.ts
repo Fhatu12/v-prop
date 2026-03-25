@@ -6,7 +6,16 @@ const fallbackSigningKey = "dev-only-signing-key";
 const sessionDurationSeconds = 60 * 60 * 8;
 
 function getSigningKey(): string {
-  return process.env.ADMIN_COOKIE_SIGNING_KEY || fallbackSigningKey;
+  const signingKey = process.env.ADMIN_COOKIE_SIGNING_KEY;
+
+  if (process.env.NODE_ENV === "production") {
+    if (!signingKey || signingKey.trim().length === 0) {
+      throw new Error("ADMIN_COOKIE_SIGNING_KEY must be set in production.");
+    }
+    return signingKey;
+  }
+
+  return signingKey || fallbackSigningKey;
 }
 
 function toHexString(input: ArrayBuffer): string {
