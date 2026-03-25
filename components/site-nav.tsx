@@ -18,16 +18,16 @@ export async function SiteNav() {
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href="/"
-            className="font-serif text-2xl font-semibold tracking-tight text-[color:var(--primary)]"
+            className="font-serif text-2xl font-semibold tracking-tight text-[color:var(--brand)]"
           >
             v-property
           </Link>
-          <nav className="order-3 flex w-full flex-wrap items-center gap-2 text-sm font-medium text-[color:var(--muted-foreground)] sm:order-2 sm:w-auto sm:flex-1 sm:justify-center sm:gap-4">
+          <nav className="order-3 flex w-full flex-wrap items-center gap-2 text-sm font-medium sm:order-2 sm:w-auto sm:flex-1 sm:justify-center sm:gap-4">
             {navItems.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className="rounded-md px-3 py-1.5 transition hover:bg-[color:var(--muted)] hover:text-[color:var(--foreground)]"
+                className="rounded-md px-3 py-1.5 text-[color:var(--foreground)] transition hover:bg-[color:var(--muted)] hover:text-[color:var(--brand)]"
               >
                 {item.label}
               </Link>

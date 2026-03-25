@@ -16,6 +16,8 @@
   --danger: #b91c1c;
   --danger-foreground: #ffffff;
   --brand: var(--primary);
+  --link: var(--brand);
+  --link-hover: color-mix(in srgb, var(--brand) 82%, black);
 }
 
 body {
@@ -36,12 +38,13 @@ h3 {
 }
 
 a {
-  color: var(--primary);
+  color: var(--link);
   text-decoration: none;
+  text-underline-offset: 2px;
 }
 
 a:hover {
-  color: color-mix(in srgb, var(--primary) 88%, black);
+  color: var(--link-hover);
 }
 
 ::selection {
