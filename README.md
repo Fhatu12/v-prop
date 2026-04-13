@@ -48,6 +48,9 @@ The development fallback key is for local/dev/test use only.
 - Ownership visibility in `/admin/leads` is derived from the latest admin
   handling event, so operators can see the current handler together with the
   latest recorded lead action and timestamp.
+- `/admin/leads` now also shows age since received, age since last action, and
+  a lightweight stale highlight for unresolved items that have had no activity
+  for 24 hours or more.
 
 ### Stripe subscriptions
 

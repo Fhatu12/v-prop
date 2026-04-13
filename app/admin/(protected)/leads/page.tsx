@@ -91,6 +91,8 @@ type PageProps = {
     | Record<string, string | string[] | undefined>;
 };
 
+const staleLeadThresholdMs = 24 * 60 * 60 * 1000;
+
 function formatTimestamp(value: Date | string): string {
   return new Date(value).toLocaleString();
 }
@@ -98,6 +100,36 @@ function formatTimestamp(value: Date | string): string {
 function formatOptionalMessage(message: string): string {
   const trimmed = message.trim();
   return trimmed || "No message provided.";
+}
+
+function getCurrentTimestampMs(): number {
+  return Date.now();
+}
+
+function formatAgeFromTimestamp(value: Date | string, nowMs: number): string {
+  const ageMs = Math.max(0, nowMs - new Date(value).getTime());
+  const ageMinutes = Math.floor(ageMs / (60 * 1000));
+
+  if (ageMinutes < 1) {
+    return "just now";
+  }
+
+  if (ageMinutes < 60) {
+    return `${ageMinutes}m ago`;
+  }
+
+  const ageHours = Math.floor(ageMinutes / 60);
+  if (ageHours < 24) {
+    return `${ageHours}h ago`;
+  }
+
+  const ageDays = Math.floor(ageHours / 24);
+  if (ageDays < 7) {
+    return `${ageDays}d ago`;
+  }
+
+  const ageWeeks = Math.floor(ageDays / 7);
+  return `${ageWeeks}w ago`;
 }
 
 function formatActorLabel(
@@ -143,6 +175,33 @@ function formatAuditActionLabel(action: LeadAuditAction | undefined): string {
   }
 
   return "Not yet recorded";
+}
+
+function isLeadResolved(
+  lead: LeadInboxEntry,
+  latestLeadAudit: LeadOperationAudit | undefined,
+): boolean {
+  return !lead.listing && latestLeadAudit?.action === "SUPPORT_RESOLVED";
+}
+
+function getLeadAgingState(params: {
+  lead: LeadInboxEntry;
+  latestLeadAudit: LeadOperationAudit | undefined;
+  nowMs: number;
+}): {
+  receivedAgeLabel: string;
+  lastActionAgeLabel: string;
+  isStale: boolean;
+} {
+  const lastActionAt = params.latestLeadAudit?.createdAt || params.lead.createdAt;
+  const isResolved = isLeadResolved(params.lead, params.latestLeadAudit);
+  const lastActionAgeMs = Math.max(0, params.nowMs - lastActionAt.getTime());
+
+  return {
+    receivedAgeLabel: formatAgeFromTimestamp(params.lead.createdAt, params.nowMs),
+    lastActionAgeLabel: formatAgeFromTimestamp(lastActionAt, params.nowMs),
+    isStale: !isResolved && lastActionAgeMs >= staleLeadThresholdMs,
+  };
 }
 
 function getSingleSearchParam(
@@ -251,6 +310,7 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
   const successCode = getSingleSearchParam(resolvedSearchParams.success);
   const errorCode = getSingleSearchParam(resolvedSearchParams.error);
   const statusMessage = getStatusMessage(successCode, errorCode);
+  const nowMs = getCurrentTimestampMs();
 
   const leads = (await prisma.lead.findMany({
     orderBy: {
@@ -410,12 +470,13 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1260px] text-left text-sm">
+          <table className="w-full min-w-[1420px] text-left text-sm">
             <thead>
               <tr className="border-b border-[color:var(--border)] text-[color:var(--muted-foreground)]">
                 <th className="px-2 py-2 font-medium">Received</th>
                 <th className="px-2 py-2 font-medium">Type</th>
                 <th className="px-2 py-2 font-medium">Status</th>
+                <th className="px-2 py-2 font-medium">Aging</th>
                 <th className="px-2 py-2 font-medium">Ownership</th>
                 <th className="px-2 py-2 font-medium">Lead</th>
                 <th className="px-2 py-2 font-medium">Listing / Routing</th>
@@ -446,11 +507,18 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
                   ? formatActorLabel(latestLeadAudit)
                   : "System";
                 const lastActionAt = latestLeadAudit?.createdAt || lead.createdAt;
+                const agingState = getLeadAgingState({
+                  lead,
+                  latestLeadAudit,
+                  nowMs,
+                });
 
                 return (
                   <tr
                     key={lead.id}
-                    className="border-b border-[color:var(--border)] align-top"
+                    className={`border-b border-[color:var(--border)] align-top ${
+                      agingState.isStale ? "bg-amber-500/5" : ""
+                    }`}
                   >
                     <td className="px-2 py-2 whitespace-nowrap">
                       {formatTimestamp(lead.createdAt)}
@@ -471,6 +539,23 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
                           Updated {formatTimestamp(status.handledAt)}
                         </div>
                       ) : null}
+                    </td>
+                    <td className="px-2 py-2">
+                      {agingState.isStale ? (
+                        <div className="inline-flex rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                          Stale
+                        </div>
+                      ) : (
+                        <div className="inline-flex rounded-full border border-[color:var(--border)] bg-[color:var(--muted)] px-2.5 py-1 text-xs font-semibold text-[color:var(--foreground)]">
+                          Active
+                        </div>
+                      )}
+                      <div className="mt-2 text-xs text-[color:var(--muted-foreground)]">
+                        Received {agingState.receivedAgeLabel}
+                      </div>
+                      <div className="mt-1 text-xs text-[color:var(--muted-foreground)]">
+                        Last action {agingState.lastActionAgeLabel}
+                      </div>
                     </td>
                     <td className="px-2 py-2">
                       <div className="font-medium text-[color:var(--foreground)]">
