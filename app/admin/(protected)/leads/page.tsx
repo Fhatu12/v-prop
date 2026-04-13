@@ -36,9 +36,18 @@ type LeadInboxEntry = {
   } | null;
 };
 
+type LeadAuditAction =
+  | "LEAD_RECEIVED"
+  | "SUPPORT_RECEIVED"
+  | "LEAD_ACTIONED"
+  | "SUPPORT_RESOLVED";
+
 type LeadOperationAudit = {
   entityId: string | null;
-  action: "LEAD_ACTIONED" | "SUPPORT_RESOLVED";
+  action: LeadAuditAction;
+  actorType: "ADMIN" | "AGENT" | "SYSTEM";
+  actorId: string | null;
+  actorEmail: string | null;
   createdAt: Date;
 };
 
@@ -89,6 +98,51 @@ function formatTimestamp(value: Date | string): string {
 function formatOptionalMessage(message: string): string {
   const trimmed = message.trim();
   return trimmed || "No message provided.";
+}
+
+function formatActorLabel(
+  audit:
+    | Pick<LeadOperationAudit, "actorType" | "actorId" | "actorEmail">
+    | undefined,
+): string {
+  if (!audit) {
+    return "Not yet recorded";
+  }
+
+  const actorEmail = audit.actorEmail?.trim();
+  if (actorEmail) {
+    return actorEmail;
+  }
+
+  if (audit.actorType === "SYSTEM") {
+    return "System";
+  }
+
+  if (audit.actorType === "ADMIN") {
+    return audit.actorId
+      ? `Admin session ${audit.actorId.slice(0, 10)}`
+      : "Admin";
+  }
+
+  if (audit.actorType === "AGENT") {
+    return audit.actorId ? `Agent ${audit.actorId.slice(0, 10)}` : "Agent";
+  }
+
+  return "Not yet recorded";
+}
+
+function formatAuditActionLabel(action: LeadAuditAction | undefined): string {
+  if (action === "LEAD_RECEIVED" || action === "SUPPORT_RECEIVED") {
+    return "Received";
+  }
+  if (action === "LEAD_ACTIONED") {
+    return "Marked actioned";
+  }
+  if (action === "SUPPORT_RESOLVED") {
+    return "Marked resolved";
+  }
+
+  return "Not yet recorded";
 }
 
 function getSingleSearchParam(
@@ -228,7 +282,12 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
             in: leadIds,
           },
           action: {
-            in: ["LEAD_ACTIONED", "SUPPORT_RESOLVED"],
+            in: [
+              "LEAD_RECEIVED",
+              "SUPPORT_RECEIVED",
+              "LEAD_ACTIONED",
+              "SUPPORT_RESOLVED",
+            ],
           },
         },
         orderBy: {
@@ -237,14 +296,25 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
         select: {
           entityId: true,
           action: true,
+          actorType: true,
+          actorId: true,
+          actorEmail: true,
           createdAt: true,
         },
       })) as LeadOperationAudit[])
     : [];
   const latestLeadAudits = new Map<string, LeadOperationAudit>();
+  const latestLeadAdminAudits = new Map<string, LeadOperationAudit>();
   for (const audit of leadAudits) {
     if (audit.entityId && !latestLeadAudits.has(audit.entityId)) {
       latestLeadAudits.set(audit.entityId, audit);
+    }
+    if (
+      audit.entityId &&
+      audit.actorType === "ADMIN" &&
+      !latestLeadAdminAudits.has(audit.entityId)
+    ) {
+      latestLeadAdminAudits.set(audit.entityId, audit);
     }
   }
   const leadMetrics = {
@@ -340,12 +410,13 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1100px] text-left text-sm">
+          <table className="w-full min-w-[1260px] text-left text-sm">
             <thead>
               <tr className="border-b border-[color:var(--border)] text-[color:var(--muted-foreground)]">
                 <th className="px-2 py-2 font-medium">Received</th>
                 <th className="px-2 py-2 font-medium">Type</th>
                 <th className="px-2 py-2 font-medium">Status</th>
+                <th className="px-2 py-2 font-medium">Ownership</th>
                 <th className="px-2 py-2 font-medium">Lead</th>
                 <th className="px-2 py-2 font-medium">Listing / Routing</th>
                 <th className="px-2 py-2 font-medium">Message</th>
@@ -355,14 +426,26 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
             <tbody>
               {leads.map((lead) => {
                 const isListingLead = Boolean(lead.listing);
+                const latestLeadAudit = latestLeadAudits.get(lead.id);
+                const latestLeadAdminAudit = latestLeadAdminAudits.get(lead.id);
                 const status = getLeadStatus(
                   lead,
-                  latestLeadAudits.get(lead.id),
+                  latestLeadAdminAudit,
                 );
                 const listingTitle = lead.listing?.title || "General enquiry";
                 const agentLabel = lead.listing?.agent
                   ? `${lead.listing.agent.name} (${lead.listing.agent.agencyName})`
                   : "Admin follow-up";
+                const ownerLabel = latestLeadAdminAudit
+                  ? formatActorLabel(latestLeadAdminAudit)
+                  : "Unassigned";
+                const lastActionLabel = latestLeadAudit
+                  ? formatAuditActionLabel(latestLeadAudit.action)
+                  : "Received";
+                const lastActionByLabel = latestLeadAudit
+                  ? formatActorLabel(latestLeadAudit)
+                  : "System";
+                const lastActionAt = latestLeadAudit?.createdAt || lead.createdAt;
 
                 return (
                   <tr
@@ -388,6 +471,23 @@ export default async function AdminLeadsPage({ searchParams }: PageProps) {
                           Updated {formatTimestamp(status.handledAt)}
                         </div>
                       ) : null}
+                    </td>
+                    <td className="px-2 py-2">
+                      <div className="font-medium text-[color:var(--foreground)]">
+                        {ownerLabel}
+                      </div>
+                      <div className="mt-1 text-xs text-[color:var(--muted-foreground)]">
+                        Current handler
+                      </div>
+                      <div className="mt-3 text-xs font-medium text-[color:var(--foreground)]">
+                        {lastActionLabel}
+                      </div>
+                      <div className="mt-1 text-xs text-[color:var(--muted-foreground)]">
+                        By {lastActionByLabel}
+                      </div>
+                      <div className="mt-1 text-xs text-[color:var(--muted-foreground)]">
+                        {formatTimestamp(lastActionAt)}
+                      </div>
                     </td>
                     <td className="px-2 py-2">
                       <div className="font-medium text-[color:var(--foreground)]">

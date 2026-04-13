@@ -45,6 +45,9 @@ The development fallback key is for local/dev/test use only.
 - The lead inbox now shows lightweight operator counts and uses the audit log
   to track when listing enquiries are actioned and when general support
   enquiries are resolved.
+- Ownership visibility in `/admin/leads` is derived from the latest admin
+  handling event, so operators can see the current handler together with the
+  latest recorded lead action and timestamp.
 
 ### Stripe subscriptions
 
