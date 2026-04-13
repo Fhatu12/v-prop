@@ -4,10 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run prisma:generate && next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "npm run prisma:generate && tsc --noEmit --incremental false -p tsconfig.typecheck.json",
     "format": "prettier --write .",
     "screenshots:guide": "tsx scripts/screenshots.ts",
     "sellers-guide:pdf": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-python.ps1 scripts/exportSellersGuidePdf.py",

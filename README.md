@@ -38,6 +38,10 @@ The development fallback key is for local/dev/test use only.
   - `EMAIL_FROM`
   - `RESEND_API_KEY`
 - `EMAIL_ADMIN_TO` is used for general enquiries (no `listingId`).
+- Public enquiries are always stored in the `Lead` table, and admins can review
+  the latest submissions at `/admin/leads`.
+- For controlled private beta, use `/admin/leads` as the fallback operational
+  inbox whenever `EMAIL_MODE="log"` is active or a notification email fails.
 
 ### Stripe subscriptions
 

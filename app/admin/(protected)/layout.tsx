@@ -24,6 +24,9 @@ export default function AdminProtectedLayout({
           <Link href="/admin/listings" className={uiButtonSecondaryClass}>
             Listings
           </Link>
+          <Link href="/admin/leads" className={uiButtonSecondaryClass}>
+            Lead Inbox
+          </Link>
           <Link href="/admin/review" className={uiButtonSecondaryClass}>
             Review Queue
           </Link>
