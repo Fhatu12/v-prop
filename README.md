@@ -42,6 +42,9 @@ The development fallback key is for local/dev/test use only.
   the latest submissions at `/admin/leads`.
 - For controlled private beta, use `/admin/leads` as the fallback operational
   inbox whenever `EMAIL_MODE="log"` is active or a notification email fails.
+- The lead inbox now shows lightweight operator counts and uses the audit log
+  to track when listing enquiries are actioned and when general support
+  enquiries are resolved.
 
 ### Stripe subscriptions
 

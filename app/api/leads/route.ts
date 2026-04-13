@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sendEmail } from "@/lib/email";
 import { newLeadToAdmin, newLeadToAgent } from "@/lib/email-templates";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 
 type LeadPayload = {
@@ -240,25 +241,53 @@ export async function POST(request: NextRequest) {
         id: true,
       },
     });
+    let listingContext:
+      | {
+          title: string;
+          agent: {
+            email: string;
+          } | null;
+        }
+      | null = null;
+
+    if (lead.listingId) {
+      listingContext = await prisma.listing.findUnique({
+        where: {
+          id: lead.listingId,
+        },
+        select: {
+          title: true,
+          agent: {
+            select: {
+              email: true,
+            },
+          },
+        },
+      });
+    }
+
+    await writeAuditLog({
+      actorType: "SYSTEM",
+      action: lead.listingId ? "LEAD_RECEIVED" : "SUPPORT_RECEIVED",
+      entityType: "LEAD",
+      entityId: createdLead.id,
+      summary:
+        lead.listingId && listingContext?.title
+          ? `Listing enquiry received for "${listingContext.title}".`
+          : lead.listingId
+            ? `Listing enquiry received for listing ${lead.listingId}.`
+            : "General enquiry received.",
+      metadata: {
+        leadType: lead.listingId ? "LISTING_ENQUIRY" : "GENERAL_ENQUIRY",
+        listingId: lead.listingId,
+      },
+    });
 
     try {
       if (lead.listingId) {
-        const listing = await prisma.listing.findUnique({
-          where: {
-            id: lead.listingId,
-          },
-          select: {
-            title: true,
-            agent: {
-              select: {
-                email: true,
-              },
-            },
-          },
-        });
-        if (listing?.agent.email) {
+        if (listingContext?.agent?.email) {
           const template = newLeadToAgent(
-            listing.title,
+            listingContext.title,
             lead.listingId,
             lead.name,
             lead.phone,
@@ -266,7 +295,7 @@ export async function POST(request: NextRequest) {
             lead.message,
           );
           await sendEmail({
-            to: listing.agent.email,
+            to: listingContext.agent.email,
             subject: template.subject,
             text: template.text,
           });
