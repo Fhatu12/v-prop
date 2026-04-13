@@ -137,6 +137,9 @@ pip install reportlab
 - URL: `/admin/login`
 - Password: `ADMIN_PASSWORD` from `.env.local`
 - This is a temporary dev-only gate and must be replaced by real auth before production.
+- Live verification: `npm run verify:admin-leads`
+- The admin leads verification writes disposable screenshot/trace artifacts under
+  `coverage/playwright/admin-leads-live/`.
 
 ## Vercel deployment notes
 
