@@ -5,15 +5,42 @@ import {
   SaleType,
 } from "@prisma/client";
 import { hash } from "bcryptjs";
-import { existsSync } from "node:fs";
-import path from "node:path";
+import {
+  getListingFreshnessState,
+  listingFreshnessWindowDays,
+} from "../lib/listing-freshness";
 
 const prisma = new PrismaClient();
 
-type SeedListing = {
-  title: string;
-  description: string;
-  price: number;
+const syntheticAgentCount = 10;
+const syntheticListingCount = 50;
+const stripePriceIdBasic =
+  (process.env.STRIPE_PRICE_ID_BASIC || "").trim() ||
+  "price_placeholder_basic";
+const now = new Date();
+
+type SeedLocationInput = {
+  key: string;
+  province: "Limpopo";
+  district: "Vhembe";
+  localMunicipality: string;
+  town: string;
+  area: string;
+  baseLat: number;
+  baseLng: number;
+};
+
+type SyntheticAgentInput = {
+  key: string;
+  name: string;
+  email: string;
+  phone: string;
+  agencyName: string;
+};
+
+type ListingTemplate = {
+  headline: string;
+  descriptionLead: string;
   saleType: SaleType;
   category: ListingCategory;
   propertyType: string;
@@ -22,259 +49,674 @@ type SeedListing = {
   parking: number | null;
   erfSize: number | null;
   floorSize: number | null;
-  addressText: string;
-  lat: number | null;
-  lng: number | null;
-  images: string[];
-  featured?: boolean;
-  publishedAt?: Date | null;
-  status: ListingStatus;
-  locationKey: string;
-  agentKey: string;
+  priceBase: number;
+  priceStep: number;
 };
 
-type IdpSubAreaEntry = {
-  slug: string;
-  name: string;
+type FreshnessBucket = "fresh" | "near-threshold" | "stale";
+
+type ListingTiming = {
+  createdAt: Date;
+  updatedAt: Date;
+  publishedAt: Date | null;
 };
 
-const vhembeTownExpansionByMunicipality: Record<string, string[]> = {
-  makhado: ["Dzanani", "Vuwani", "Tshakhuma", "Waterpoort"],
-  thulamela: ["Sibasa", "Mukula", "Tshisaulu"],
-  musina: ["Tshipise", "Madimbo", "Folovhodwe"],
-  "collins-chabane": ["Mavambe", "Mahatlani", "Banye"],
-};
-
-function toSlug(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
-
-const vhembeIdpSubAreaMap: Record<string, Record<string, IdpSubAreaEntry[]>> = {
-  makhado: {
-    "louis-trichardt-makhado": [
-      { slug: "tshakhuma", name: "Tshakhuma" },
-      { slug: "dzanani", name: "Dzanani" },
-      { slug: "vuwani", name: "Vuwani" },
-      { slug: "elim", name: "Elim" },
-      { slug: "waterval", name: "Waterval" },
-      { slug: "nzhelele", name: "Nzhelele" },
-    ],
-    dzanani: [
-      { slug: "dzanani-central", name: "Dzanani Central" },
-      { slug: "madombidzha", name: "Madombidzha" },
-      { slug: "thenzheni", name: "Thenzheni" },
-      { slug: "sinthumule", name: "Sinthumule" },
-    ],
-    vuwani: [
-      { slug: "vuwani-central", name: "Vuwani Central" },
-      { slug: "makonde", name: "Makonde" },
-      { slug: "shivhazwaulu", name: "Shivhazwaulu" },
-      { slug: "mphaila", name: "Mphaila" },
-    ],
-    tshakhuma: [
-      { slug: "tshakhuma-central", name: "Tshakhuma Central" },
-      { slug: "thengwe", name: "Thengwe" },
-      { slug: "miluwani", name: "Miluwani" },
-      { slug: "mamburu", name: "Mamburu" },
-    ],
-    waterpoort: [
-      { slug: "waterpoort-central", name: "Waterpoort Central" },
-      { slug: "dendron-road", name: "Dendron Road" },
-      { slug: "wyliespoort", name: "Wyliespoort" },
-      { slug: "maaldrift", name: "Maaldrift" },
-    ],
+const seedLocations: SeedLocationInput[] = [
+  {
+    key: "Thohoyandou|Sibasa",
+    province: "Limpopo",
+    district: "Vhembe",
+    localMunicipality: "thulamela",
+    town: "Thohoyandou",
+    area: "Sibasa",
+    baseLat: -22.949,
+    baseLng: 30.484,
   },
-  thulamela: {
-    thohoyandou: [
-      { slug: "sibasa", name: "Sibasa" },
-      { slug: "muledane", name: "Muledane" },
-      { slug: "maniini", name: "Maniini" },
-      { slug: "tshisahulu", name: "Tshisahulu" },
-      { slug: "lukau", name: "Lukau" },
-      { slug: "mavhunga", name: "Mavhunga" },
-    ],
-    sibasa: [
-      { slug: "sibasa-zone-1", name: "Sibasa Zone 1" },
-      { slug: "sibasa-zone-2", name: "Sibasa Zone 2" },
-      { slug: "sibasa-zone-3", name: "Sibasa Zone 3" },
-      { slug: "sibasa-zone-4", name: "Sibasa Zone 4" },
-    ],
-    mukula: [
-      { slug: "mukula-central", name: "Mukula Central" },
-      { slug: "mukula-north", name: "Mukula North" },
-      { slug: "mukula-west", name: "Mukula West" },
-      { slug: "mukula-east", name: "Mukula East" },
-    ],
-    tshisaulu: [
-      { slug: "tshisaulu-central", name: "Tshisaulu Central" },
-      { slug: "tshisaulu-east", name: "Tshisaulu East" },
-      { slug: "tshisaulu-west", name: "Tshisaulu West" },
-      { slug: "tshisaulu-north", name: "Tshisaulu North" },
-    ],
+  {
+    key: "Thohoyandou|Maniini",
+    province: "Limpopo",
+    district: "Vhembe",
+    localMunicipality: "thulamela",
+    town: "Thohoyandou",
+    area: "Maniini",
+    baseLat: -22.965,
+    baseLng: 30.451,
   },
-  musina: {
-    musina: [
-      { slug: "nancefield", name: "Nancefield" },
-      { slug: "town-centre", name: "Town Centre" },
-      { slug: "madimbo", name: "Madimbo" },
-      { slug: "tshamutumbu", name: "Tshamutumbu" },
-      { slug: "folovhodwe", name: "Folovhodwe" },
-      { slug: "bohwana", name: "Bohwana" },
-    ],
-    tshipise: [
-      { slug: "tshipise-central", name: "Tshipise Central" },
-      { slug: "tshipise-east", name: "Tshipise East" },
-      { slug: "tshipise-west", name: "Tshipise West" },
-      { slug: "tshipise-south", name: "Tshipise South" },
-    ],
-    madimbo: [
-      { slug: "madimbo-central", name: "Madimbo Central" },
-      { slug: "madimbo-east", name: "Madimbo East" },
-      { slug: "madimbo-west", name: "Madimbo West" },
-      { slug: "madimbo-south", name: "Madimbo South" },
-    ],
-    folovhodwe: [
-      { slug: "folovhodwe-central", name: "Folovhodwe Central" },
-      { slug: "folovhodwe-east", name: "Folovhodwe East" },
-      { slug: "folovhodwe-west", name: "Folovhodwe West" },
-      { slug: "folovhodwe-south", name: "Folovhodwe South" },
-    ],
+  {
+    key: "Louis Trichardt (Makhado)|Newtown",
+    province: "Limpopo",
+    district: "Vhembe",
+    localMunicipality: "makhado",
+    town: "Louis Trichardt (Makhado)",
+    area: "Newtown",
+    baseLat: -23.055,
+    baseLng: 29.893,
   },
-  "collins-chabane": {
-    malamulele: [
-      { slug: "section-a", name: "Section A" },
-      { slug: "section-c", name: "Section C" },
-      { slug: "section-e", name: "Section E" },
-      { slug: "xipamanine", name: "Xipamanine" },
-      { slug: "gumbani", name: "Gumbani" },
-      { slug: "riyani", name: "Riyani" },
-    ],
-    mavambe: [
-      { slug: "mavambe-central", name: "Mavambe Central" },
-      { slug: "mavambe-east", name: "Mavambe East" },
-      { slug: "mavambe-west", name: "Mavambe West" },
-      { slug: "mavambe-south", name: "Mavambe South" },
-    ],
-    mahatlani: [
-      { slug: "mahatlani-central", name: "Mahatlani Central" },
-      { slug: "mahatlani-east", name: "Mahatlani East" },
-      { slug: "mahatlani-west", name: "Mahatlani West" },
-      { slug: "mahatlani-south", name: "Mahatlani South" },
-    ],
-    banye: [
-      { slug: "banye-central", name: "Banye Central" },
-      { slug: "banye-east", name: "Banye East" },
-      { slug: "banye-west", name: "Banye West" },
-      { slug: "banye-south", name: "Banye South" },
-    ],
+  {
+    key: "Louis Trichardt (Makhado)|Songozwi",
+    province: "Limpopo",
+    district: "Vhembe",
+    localMunicipality: "makhado",
+    town: "Louis Trichardt (Makhado)",
+    area: "Songozwi",
+    baseLat: -23.046,
+    baseLng: 29.903,
   },
-};
-
-const houseListingImagePaths = [
-  "/images/listings/houses/house-01.jpg",
-  "/images/listings/houses/house-02.jpg",
-  "/images/listings/houses/house-03.jpg",
-  "/images/listings/houses/house-04.jpg",
-  "/images/listings/houses/house-05.jpg",
-  "/images/listings/houses/house-06.jpg",
-  "/images/listings/houses/house-07.jpg",
-  "/images/listings/houses/house-08.jpg",
+  {
+    key: "Musina|Nancefield",
+    province: "Limpopo",
+    district: "Vhembe",
+    localMunicipality: "musina",
+    town: "Musina",
+    area: "Nancefield",
+    baseLat: -22.347,
+    baseLng: 30.04,
+  },
+  {
+    key: "Malamulele|Section E",
+    province: "Limpopo",
+    district: "Vhembe",
+    localMunicipality: "collins-chabane",
+    town: "Malamulele",
+    area: "Section E",
+    baseLat: -23.012,
+    baseLng: 30.664,
+  },
+  {
+    key: "Dzanani|Dzanani",
+    province: "Limpopo",
+    district: "Vhembe",
+    localMunicipality: "makhado",
+    town: "Dzanani",
+    area: "Dzanani",
+    baseLat: -22.953,
+    baseLng: 30.223,
+  },
+  {
+    key: "Vuwani|Vuwani",
+    province: "Limpopo",
+    district: "Vhembe",
+    localMunicipality: "makhado",
+    town: "Vuwani",
+    area: "Vuwani",
+    baseLat: -23.11,
+    baseLng: 30.308,
+  },
+  {
+    key: "Tshakhuma|Tshakhuma",
+    province: "Limpopo",
+    district: "Vhembe",
+    localMunicipality: "makhado",
+    town: "Tshakhuma",
+    area: "Tshakhuma",
+    baseLat: -23.021,
+    baseLng: 30.154,
+  },
+  {
+    key: "Mukula|Mukula",
+    province: "Limpopo",
+    district: "Vhembe",
+    localMunicipality: "thulamela",
+    town: "Mukula",
+    area: "Mukula",
+    baseLat: -22.912,
+    baseLng: 30.522,
+  },
+  {
+    key: "Tshipise|Tshipise",
+    province: "Limpopo",
+    district: "Vhembe",
+    localMunicipality: "musina",
+    town: "Tshipise",
+    area: "Tshipise",
+    baseLat: -22.529,
+    baseLng: 30.172,
+  },
+  {
+    key: "Mavambe|Mavambe",
+    province: "Limpopo",
+    district: "Vhembe",
+    localMunicipality: "collins-chabane",
+    town: "Mavambe",
+    area: "Mavambe",
+    baseLat: -22.88,
+    baseLng: 30.72,
+  },
 ];
 
-const landListingImagePaths = [
-  "/images/listings/land/land-01.jpg",
-  "/images/listings/land/land-02.jpg",
-  "/images/listings/land/land-03.jpg",
-  "/images/listings/land/land-04.jpg",
-  "/images/listings/land/land-05.jpg",
-  "/images/listings/land/land-06.jpg",
-  "/images/listings/land/land-07.jpg",
-  "/images/listings/land/land-08.jpg",
+const subAreasByLocationKey: Record<string, string[]> = {
+  "Thohoyandou|Sibasa": [
+    "Sibasa Zone 1",
+    "Sibasa Zone 2",
+    "Sibasa Zone 3",
+  ],
+  "Thohoyandou|Maniini": [
+    "Maniini Extension 1",
+    "Maniini Extension 2",
+    "Muledane Edge",
+  ],
+  "Louis Trichardt (Makhado)|Newtown": [
+    "Newtown North",
+    "Newtown South",
+    "Industrial Edge",
+  ],
+  "Louis Trichardt (Makhado)|Songozwi": [
+    "Songozwi Extension 1",
+    "Songozwi Extension 2",
+    "Songozwi Ridge",
+  ],
+  "Musina|Nancefield": [
+    "Nancefield West",
+    "Nancefield East",
+    "Border Yard",
+  ],
+  "Malamulele|Section E": [
+    "Section E North",
+    "Section E South",
+    "Section E Gardens",
+  ],
+  "Dzanani|Dzanani": [
+    "Dzanani Central",
+    "Madombidzha",
+    "Sinthumule",
+  ],
+  "Vuwani|Vuwani": [
+    "Vuwani Central",
+    "Makonde",
+    "Mphaila",
+  ],
+  "Tshakhuma|Tshakhuma": [
+    "Tshakhuma Central",
+    "Miluwani",
+    "Mamburu",
+  ],
+  "Mukula|Mukula": [
+    "Mukula Central",
+    "Mukula East",
+    "Mukula West",
+  ],
+  "Tshipise|Tshipise": [
+    "Tshipise Central",
+    "Tshipise East",
+    "Tshipise West",
+  ],
+  "Mavambe|Mavambe": [
+    "Mavambe Central",
+    "Mavambe East",
+    "Mavambe West",
+  ],
+};
+
+const seedListingImagePaths = {
+  residential: [
+    "/images/seed/residential-01.svg",
+    "/images/seed/residential-02.svg",
+  ],
+  commercial: [
+    "/images/seed/commercial-01.svg",
+    "/images/seed/commercial-02.svg",
+  ],
+  land: ["/images/seed/land-01.svg", "/images/seed/land-02.svg"],
+};
+
+const syntheticAgents: SyntheticAgentInput[] = [
+  {
+    key: "agent-01",
+    name: "Anele Mashau",
+    email: "anele.mashau@synthetic.vprop.test",
+    phone: "+27 87 000 1001",
+    agencyName: "Synthetic Realty Lab 01",
+  },
+  {
+    key: "agent-02",
+    name: "Lindelwa Netshisaulu",
+    email: "lindelwa.netshisaulu@synthetic.vprop.test",
+    phone: "+27 87 000 1002",
+    agencyName: "Synthetic Realty Lab 02",
+  },
+  {
+    key: "agent-03",
+    name: "Pfarelo Mulaudzi",
+    email: "pfarelo.mulaudzi@synthetic.vprop.test",
+    phone: "+27 87 000 1003",
+    agencyName: "Synthetic Realty Lab 03",
+  },
+  {
+    key: "agent-04",
+    name: "Tsireledzo Baloyi",
+    email: "tsireledzo.baloyi@synthetic.vprop.test",
+    phone: "+27 87 000 1004",
+    agencyName: "Synthetic Realty Lab 04",
+  },
+  {
+    key: "agent-05",
+    name: "Rendani Nemakonde",
+    email: "rendani.nemakonde@synthetic.vprop.test",
+    phone: "+27 87 000 1005",
+    agencyName: "Synthetic Realty Lab 05",
+  },
+  {
+    key: "agent-06",
+    name: "Mpho Muthivhi",
+    email: "mpho.muthivhi@synthetic.vprop.test",
+    phone: "+27 87 000 1006",
+    agencyName: "Synthetic Realty Lab 06",
+  },
+  {
+    key: "agent-07",
+    name: "Vhonani Ramabulana",
+    email: "vhonani.ramabulana@synthetic.vprop.test",
+    phone: "+27 87 000 1007",
+    agencyName: "Synthetic Realty Lab 07",
+  },
+  {
+    key: "agent-08",
+    name: "Dakalo Sigwavhulimu",
+    email: "dakalo.sigwavhulimu@synthetic.vprop.test",
+    phone: "+27 87 000 1008",
+    agencyName: "Synthetic Realty Lab 08",
+  },
+  {
+    key: "agent-09",
+    name: "Mulalo Netshipise",
+    email: "mulalo.netshipise@synthetic.vprop.test",
+    phone: "+27 87 000 1009",
+    agencyName: "Synthetic Realty Lab 09",
+  },
+  {
+    key: "agent-10",
+    name: "Lufuno Marageni",
+    email: "lufuno.marageni@synthetic.vprop.test",
+    phone: "+27 87 000 1010",
+    agencyName: "Synthetic Realty Lab 10",
+  },
 ];
 
-const commercialListingImagePaths = [
-  "/images/listings/commercial/commercial-01.jpg",
-  "/images/listings/commercial/commercial-02.jpg",
-  "/images/listings/commercial/commercial-03.jpg",
-  "/images/listings/commercial/commercial-04.jpg",
-  "/images/listings/commercial/commercial-05.jpg",
-  "/images/listings/commercial/commercial-06.jpg",
-  "/images/listings/commercial/commercial-07.jpg",
-  "/images/listings/commercial/commercial-08.jpg",
+const listingTemplates: ListingTemplate[] = [
+  {
+    headline: "3-bed family house",
+    descriptionLead:
+      "Roomy layout with a fenced yard, practical kitchen, and straightforward family flow.",
+    saleType: SaleType.FOR_SALE,
+    category: ListingCategory.RESIDENTIAL,
+    propertyType: "House",
+    bedrooms: 3,
+    bathrooms: 2,
+    parking: 2,
+    erfSize: 560,
+    floorSize: 185,
+    priceBase: 820000,
+    priceStep: 42000,
+  },
+  {
+    headline: "2-bed townhouse",
+    descriptionLead:
+      "Low-maintenance unit suited to repeatable browse, listing detail, and enquiry testing.",
+    saleType: SaleType.FOR_SALE,
+    category: ListingCategory.RESIDENTIAL,
+    propertyType: "Townhouse",
+    bedrooms: 2,
+    bathrooms: 2,
+    parking: 1,
+    erfSize: 340,
+    floorSize: 112,
+    priceBase: 710000,
+    priceStep: 32000,
+  },
+  {
+    headline: "2-bed rental flat",
+    descriptionLead:
+      "Compact rental stock with secure parking and a clean open-plan living setup.",
+    saleType: SaleType.TO_RENT,
+    category: ListingCategory.RESIDENTIAL,
+    propertyType: "Apartment/Flat",
+    bedrooms: 2,
+    bathrooms: 1,
+    parking: 1,
+    erfSize: null,
+    floorSize: 74,
+    priceBase: 5200,
+    priceStep: 260,
+  },
+  {
+    headline: "1-bed garden cottage",
+    descriptionLead:
+      "Private small-format rental with a simple layout for local QA and demo use.",
+    saleType: SaleType.TO_RENT,
+    category: ListingCategory.RESIDENTIAL,
+    propertyType: "Garden Cottage",
+    bedrooms: 1,
+    bathrooms: 1,
+    parking: 1,
+    erfSize: 220,
+    floorSize: 52,
+    priceBase: 3900,
+    priceStep: 180,
+  },
+  {
+    headline: "vacant residential stand",
+    descriptionLead:
+      "Level plot with clear road access and enough detail richness for listing review demos.",
+    saleType: SaleType.FOR_SALE,
+    category: ListingCategory.LAND,
+    propertyType: "Vacant Land/Plot",
+    bedrooms: null,
+    bathrooms: null,
+    parking: null,
+    erfSize: 900,
+    floorSize: null,
+    priceBase: 195000,
+    priceStep: 14000,
+  },
+  {
+    headline: "smallholding with farmhouse",
+    descriptionLead:
+      "Synthetic lifestyle-farm stock with a farmhouse, open land, and flexible yard space.",
+    saleType: SaleType.FOR_SALE,
+    category: ListingCategory.FARM,
+    propertyType: "Smallholding",
+    bedrooms: 4,
+    bathrooms: 2,
+    parking: 3,
+    erfSize: 12000,
+    floorSize: 240,
+    priceBase: 1680000,
+    priceStep: 92000,
+  },
+  {
+    headline: "retail shopfront",
+    descriptionLead:
+      "Street-facing commercial stock for storefront visibility and operator demo walkthroughs.",
+    saleType: SaleType.FOR_SALE,
+    category: ListingCategory.COMMERCIAL,
+    propertyType: "Retail",
+    bedrooms: null,
+    bathrooms: 1,
+    parking: 6,
+    erfSize: 880,
+    floorSize: 290,
+    priceBase: 1460000,
+    priceStep: 98000,
+  },
+  {
+    headline: "office suite",
+    descriptionLead:
+      "Fibre-ready workspace with reception potential and repeatable commercial detail content.",
+    saleType: SaleType.TO_RENT,
+    category: ListingCategory.COMMERCIAL,
+    propertyType: "Office",
+    bedrooms: null,
+    bathrooms: 2,
+    parking: 5,
+    erfSize: null,
+    floorSize: 165,
+    priceBase: 14500,
+    priceStep: 720,
+  },
+  {
+    headline: "warehouse yard",
+    descriptionLead:
+      "Logistics-style stock with yard circulation and practical industrial metadata coverage.",
+    saleType: SaleType.TO_RENT,
+    category: ListingCategory.COMMERCIAL,
+    propertyType: "Warehouse",
+    bedrooms: null,
+    bathrooms: 2,
+    parking: 8,
+    erfSize: 1800,
+    floorSize: 540,
+    priceBase: 23800,
+    priceStep: 1250,
+  },
+  {
+    headline: "4-bed family home",
+    descriptionLead:
+      "Higher-value residential stock with fuller metadata for listing cards, details, and freshness cues.",
+    saleType: SaleType.FOR_SALE,
+    category: ListingCategory.RESIDENTIAL,
+    propertyType: "House",
+    bedrooms: 4,
+    bathrooms: 3,
+    parking: 2,
+    erfSize: 720,
+    floorSize: 252,
+    priceBase: 1260000,
+    priceStep: 61000,
+  },
 ];
 
-const localSeedFallbackImagePath = "/images/placeholders/placeholder-land.jpg";
-const publicDirectoryPath = path.resolve(process.cwd(), "public");
-
-function resolveSeedImagePath(imagePath: string): string {
-  const normalizedPath = imagePath.trim();
-  if (!normalizedPath.startsWith("/images/")) {
-    return localSeedFallbackImagePath;
-  }
-
-  const absolutePath = path.join(publicDirectoryPath, normalizedPath.slice(1));
-  return existsSync(absolutePath) ? normalizedPath : localSeedFallbackImagePath;
-}
-
-function getDicebearFunEmojiAvatarUrl(seed: string): string {
+function getDicebearAvatarUrl(seed: string): string {
   return `https://api.dicebear.com/9.x/fun-emoji/svg?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&eyes=cute,wink,wink2,stars&mouth=wideSmile,smileTeeth,lilSmile,smileLol`;
 }
 
-function getSeedListingImages(
+function subtractDays(date: Date, days: number, hours = 0): Date {
+  return new Date(date.getTime() - (days * 24 + hours) * 60 * 60 * 1000);
+}
+
+function getListingStatus(index: number): ListingStatus {
+  if (index < 42) {
+    return ListingStatus.ACTIVE;
+  }
+  if (index < 46) {
+    return ListingStatus.DRAFT;
+  }
+  if (index < 48) {
+    return ListingStatus.PENDING_REVIEW;
+  }
+  if (index === 48) {
+    return ListingStatus.SOLD;
+  }
+
+  return ListingStatus.RENTED;
+}
+
+function getFreshnessBucket(index: number): FreshnessBucket | null {
+  if (index < 20) {
+    return "fresh";
+  }
+  if (index < 32) {
+    return "near-threshold";
+  }
+  if (index < 42) {
+    return "stale";
+  }
+
+  return null;
+}
+
+function getTiming(index: number, status: ListingStatus): ListingTiming {
+  const freshnessBucket = getFreshnessBucket(index);
+
+  if (freshnessBucket === "fresh") {
+    const updatedAt = subtractDays(now, 1 + (index % 6), index % 11);
+    const publishedAt = subtractDays(updatedAt, 5 + (index % 4), index % 5);
+    const createdAt = subtractDays(publishedAt, 8 + (index % 5), index % 3);
+
+    return { createdAt, updatedAt, publishedAt };
+  }
+
+  if (freshnessBucket === "near-threshold") {
+    const updatedAt = subtractDays(now, 12 + (index % 3), index % 7);
+    const publishedAt = subtractDays(updatedAt, 4 + (index % 5), index % 4);
+    const createdAt = subtractDays(publishedAt, 9 + (index % 4), index % 3);
+
+    return { createdAt, updatedAt, publishedAt };
+  }
+
+  if (freshnessBucket === "stale") {
+    const updatedAt = subtractDays(now, 16 + (index % 10), index % 8);
+    const publishedAt = subtractDays(updatedAt, 6 + (index % 5), index % 4);
+    const createdAt = subtractDays(publishedAt, 10 + (index % 6), index % 3);
+
+    return { createdAt, updatedAt, publishedAt };
+  }
+
+  if (status === ListingStatus.DRAFT) {
+    const updatedAt = subtractDays(now, 2 + (index % 5), index % 6);
+    const createdAt = subtractDays(updatedAt, 6 + (index % 4), index % 3);
+
+    return { createdAt, updatedAt, publishedAt: null };
+  }
+
+  if (status === ListingStatus.PENDING_REVIEW) {
+    const updatedAt = subtractDays(now, 1 + (index % 4), index % 5);
+    const createdAt = subtractDays(updatedAt, 7 + (index % 4), index % 3);
+
+    return { createdAt, updatedAt, publishedAt: null };
+  }
+
+  const updatedAt = subtractDays(now, 1 + (index % 3), index % 4);
+  const publishedAt = subtractDays(updatedAt, 18 + (index % 6), index % 3);
+  const createdAt = subtractDays(publishedAt, 12 + (index % 5), index % 3);
+
+  return { createdAt, updatedAt, publishedAt };
+}
+
+function getCoordinates(location: SeedLocationInput, index: number): {
+  lat: number | null;
+  lng: number | null;
+} {
+  if (index % 5 === 0) {
+    return { lat: null, lng: null };
+  }
+
+  const offset = ((index % 4) - 1.5) * 0.006;
+  return {
+    lat: Number((location.baseLat + offset).toFixed(6)),
+    lng: Number((location.baseLng - offset).toFixed(6)),
+  };
+}
+
+function getListingImagePaths(
   category: ListingCategory,
-  listingIndex: number,
+  index: number,
 ): string[] {
   const sourceImages =
     category === ListingCategory.COMMERCIAL
-      ? commercialListingImagePaths
-      : category === ListingCategory.FARM || category === ListingCategory.LAND
-        ? landListingImagePaths
-        : houseListingImagePaths;
-  const startIndex = (listingIndex * 2) % sourceImages.length;
+      ? seedListingImagePaths.commercial
+      : category === ListingCategory.LAND || category === ListingCategory.FARM
+        ? seedListingImagePaths.land
+        : seedListingImagePaths.residential;
 
-  return [
-    sourceImages[startIndex],
-    sourceImages[(startIndex + 1) % sourceImages.length],
-    sourceImages[(startIndex + 2) % sourceImages.length],
-    sourceImages[(startIndex + 3) % sourceImages.length],
-  ];
+  return Array.from({ length: 3 }, (_, imageOffset) => {
+    return sourceImages[(index + imageOffset) % sourceImages.length];
+  });
 }
 
-function getResolvedSeedListingImages(
-  listing: SeedListing,
-  listingIndex: number,
-): string[] {
-  const fallbackImages = getSeedListingImages(listing.category, listingIndex).map(
-    resolveSeedImagePath,
-  );
+function getPrice(template: ListingTemplate, index: number): number {
+  const cycle = Math.floor(index / listingTemplates.length);
+  return template.priceBase + cycle * template.priceStep + (index % 5) * 900;
+}
 
-  const hasLocalImagePaths = listing.images.some((imagePath) =>
-    imagePath.trim().startsWith("/images/"),
-  );
-  if (!hasLocalImagePaths) {
-    return fallbackImages;
-  }
+function buildDescription(
+  template: ListingTemplate,
+  location: SeedLocationInput,
+  status: ListingStatus,
+): string {
+  const statusLine =
+    status === ListingStatus.ACTIVE
+      ? "Seeded as a live marketplace listing."
+      : status === ListingStatus.DRAFT
+        ? "Seeded as a draft listing for submission/edit workflow checks."
+        : status === ListingStatus.PENDING_REVIEW
+          ? "Seeded as a pending-review listing for admin moderation checks."
+          : `Seeded with ${status.toLowerCase()} status for workflow coverage.`;
 
-  const preferredImages = listing.images
-    .map(resolveSeedImagePath)
-    .filter((imagePath, index, allImagePaths) => {
-      if (imagePath === localSeedFallbackImagePath) {
-        return false;
-      }
-      return allImagePaths.indexOf(imagePath) === index;
+  return [
+    "Synthetic demo listing for local QA only. Not a real property.",
+    template.descriptionLead,
+    `Location context: ${location.area}, ${location.town}, Limpopo/Vhembe.`,
+    statusLine,
+  ].join(" ");
+}
+
+async function seedBaseLocations(): Promise<Map<string, string>> {
+  const locationIdByKey = new Map<string, string>();
+
+  for (const location of seedLocations) {
+    const existingLocation = await prisma.location.findFirst({
+      where: {
+        province: location.province,
+        district: location.district,
+        localMunicipality: location.localMunicipality,
+        town: location.town,
+        area: location.area,
+        subArea: null,
+      },
+      select: {
+        id: true,
+      },
     });
 
-  const mergedImages = [...preferredImages, ...fallbackImages];
-  return mergedImages.slice(0, 4);
+    if (existingLocation) {
+      locationIdByKey.set(location.key, existingLocation.id);
+      continue;
+    }
+
+    const createdLocation = await prisma.location.create({
+      data: {
+        province: location.province,
+        district: location.district,
+        localMunicipality: location.localMunicipality,
+        town: location.town,
+        area: location.area,
+        subArea: null,
+      },
+      select: {
+        id: true,
+      },
+    });
+    locationIdByKey.set(location.key, createdLocation.id);
+  }
+
+  return locationIdByKey;
+}
+
+async function getOrCreateSubAreaLocationId(
+  location: SeedLocationInput,
+  subArea: string,
+): Promise<string> {
+  const existingLocation = await prisma.location.findFirst({
+    where: {
+      province: location.province,
+      district: location.district,
+      localMunicipality: location.localMunicipality,
+      town: location.town,
+      area: location.area,
+      subArea,
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  if (existingLocation) {
+    return existingLocation.id;
+  }
+
+  const createdLocation = await prisma.location.create({
+    data: {
+      province: location.province,
+      district: location.district,
+      localMunicipality: location.localMunicipality,
+      town: location.town,
+      area: location.area,
+      subArea,
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  return createdLocation.id;
 }
 
 async function main() {
   await prisma.paymentEvent.deleteMany();
   await prisma.subscription.deleteMany();
   await prisma.subscriptionPlan.deleteMany();
+  await prisma.agentSession.deleteMany();
+  await prisma.agentUser.deleteMany();
   await prisma.lead.deleteMany();
   await prisma.listingImage.deleteMany();
   await prisma.listing.deleteMany();
@@ -282,183 +724,27 @@ async function main() {
   await prisma.agent.deleteMany();
   await prisma.location.deleteMany();
 
-  const baseLocationInputs = [
-    {
-      province: "Limpopo",
-      district: "Vhembe",
-      localMunicipality: "thulamela",
-      town: "Thohoyandou",
-      area: "Sibasa",
-    },
-    {
-      province: "Limpopo",
-      district: "Vhembe",
-      localMunicipality: "thulamela",
-      town: "Thohoyandou",
-      area: "Maniini",
-    },
-    {
-      province: "Limpopo",
-      district: "Vhembe",
-      localMunicipality: "makhado",
-      town: "Louis Trichardt (Makhado)",
-      area: "Newtown",
-    },
-    {
-      province: "Limpopo",
-      district: "Vhembe",
-      localMunicipality: "makhado",
-      town: "Louis Trichardt (Makhado)",
-      area: "Songozwi",
-    },
-    {
-      province: "Limpopo",
-      district: "Vhembe",
-      localMunicipality: "musina",
-      town: "Musina",
-      area: "Nancefield",
-    },
-    {
-      province: "Limpopo",
-      district: "Vhembe",
-      localMunicipality: "collins-chabane",
-      town: "Malamulele",
-      area: "Section E",
-    },
-  ];
-  const expansionLocationInputs = Object.entries(
-    vhembeTownExpansionByMunicipality,
-  ).flatMap(([localMunicipality, towns]) =>
-    towns.map((town) => ({
-      province: "Limpopo",
-      district: "Vhembe",
-      localMunicipality,
-      town,
-      area: town,
-    })),
-  );
-  const locations = await Promise.all(
-    [...baseLocationInputs, ...expansionLocationInputs].map((location) =>
-      prisma.location.create({ data: location }),
-    ),
-  );
+  const baseLocationIds = await seedBaseLocations();
 
-  const agents = await Promise.all([
-    prisma.agent.create({
+  const createdAgents = new Map<string, { id: string; email: string }>();
+  for (const agent of syntheticAgents) {
+    const createdAgent = await prisma.agent.create({
       data: {
-        name: "Lufuno Nemagwede",
-        phone: "+27 82 456 1111",
-        email: "lufuno@vprop.co.za",
-        agencyName: "Vhembe Prime Realty",
-        avatarUrl: getDicebearFunEmojiAvatarUrl("lufuno"),
+        name: agent.name,
+        phone: agent.phone,
+        email: agent.email,
+        agencyName: agent.agencyName,
+        avatarUrl: getDicebearAvatarUrl(agent.key),
       },
-    }),
-    prisma.agent.create({
-      data: {
-        name: "Mpho Sigwavhulimu",
-        phone: "+27 83 555 2222",
-        email: "mpho@vprop.co.za",
-        agencyName: "Limpopo Nest Properties",
-        avatarUrl: getDicebearFunEmojiAvatarUrl("mpho"),
-      },
-    }),
-    prisma.agent.create({
-      data: {
-        name: "Tshifhiwa Mulaudzi",
-        phone: "+27 84 999 3333",
-        email: "tshifhiwa@vprop.co.za",
-        agencyName: "North Gate Commercial",
-        avatarUrl: getDicebearFunEmojiAvatarUrl("tshifhiwa"),
-      },
-    }),
-  ]);
-
-  const locationByKey = Object.fromEntries(
-    locations.map((location) => [
-      `${location.town}|${location.area}`,
-      location,
-    ]),
-  );
-  const locationByCompositeKey = new Map(
-    locations.map((location) => [
-      [
-        location.province,
-        location.district,
-        location.localMunicipality ?? "",
-        location.town,
-        location.area,
-        location.subArea ?? "",
-      ].join("|"),
-      location,
-    ]),
-  );
-  const subAreaRoundRobinByTown = new Map<string, number>();
-  const seededSubAreasByTown = new Map<string, Set<string>>();
-
-  async function resolveListingLocationId(
-    locationKey: string,
-  ): Promise<string> {
-    const baseLocation = locationByKey[locationKey];
-    if (!baseLocation) {
-      throw new Error(`Unknown location key in seed listing: ${locationKey}`);
-    }
-
-    const localMunicipality = baseLocation.localMunicipality ?? "";
-    const townSlug = toSlug(baseLocation.town);
-    const subAreaCandidates =
-      vhembeIdpSubAreaMap[localMunicipality]?.[townSlug] ?? [];
-
-    if (subAreaCandidates.length === 0) {
-      return baseLocation.id;
-    }
-
-    const roundRobinKey = `${localMunicipality}|${townSlug}`;
-    const currentIndex = subAreaRoundRobinByTown.get(roundRobinKey) ?? 0;
-    const selectedSubArea =
-      subAreaCandidates[currentIndex % subAreaCandidates.length];
-    subAreaRoundRobinByTown.set(roundRobinKey, currentIndex + 1);
-
-    const summaryKey = `${localMunicipality}|${baseLocation.town}`;
-    if (!seededSubAreasByTown.has(summaryKey)) {
-      seededSubAreasByTown.set(summaryKey, new Set<string>());
-    }
-    seededSubAreasByTown.get(summaryKey)?.add(selectedSubArea.slug);
-
-    const compositeKey = [
-      baseLocation.province,
-      baseLocation.district,
-      localMunicipality,
-      baseLocation.town,
-      baseLocation.area,
-      selectedSubArea.slug,
-    ].join("|");
-
-    const cachedLocation = locationByCompositeKey.get(compositeKey);
-    if (cachedLocation) {
-      return cachedLocation.id;
-    }
-
-    const createdLocation = await prisma.location.create({
-      data: {
-        province: baseLocation.province,
-        district: baseLocation.district,
-        localMunicipality: baseLocation.localMunicipality,
-        town: baseLocation.town,
-        area: baseLocation.area,
-        subArea: selectedSubArea.slug,
+      select: {
+        id: true,
+        email: true,
       },
     });
-    locationByCompositeKey.set(compositeKey, createdLocation);
-    return createdLocation.id;
+
+    createdAgents.set(agent.key, createdAgent);
   }
 
-  const agentByKey = Object.fromEntries(
-    agents.map((agent) => [agent.email.split("@")[0], agent]),
-  );
-
-  const stripePriceIdBasic =
-    (process.env.STRIPE_PRICE_ID_BASIC || "").trim() ||
-    "price_placeholder_basic";
   await prisma.subscriptionPlan.create({
     data: {
       tier: "BASIC",
@@ -472,7 +758,11 @@ async function main() {
     .trim()
     .toLowerCase();
   const seedAgentPassword = (process.env.SEED_AGENT_PASSWORD || "").trim();
+  const primarySyntheticAgent = syntheticAgents[0];
+  const primarySyntheticAgentId = createdAgents.get(primarySyntheticAgent.key)?.id;
+
   if (
+    primarySyntheticAgentId &&
     seedAgentEmail &&
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(seedAgentEmail) &&
     seedAgentPassword.length >= 8 &&
@@ -483,498 +773,209 @@ async function main() {
       data: {
         email: seedAgentEmail,
         passwordHash,
-        agentId: agents[0].id,
+        agentId: primarySyntheticAgentId,
       },
     });
   }
 
-  const listings: SeedListing[] = [
-    {
-      title: "Family Home with Garden in Sibasa",
-      description:
-        "A spacious three-bedroom home near schools and shopping in Sibasa.",
-      price: 1380000,
-      saleType: SaleType.FOR_SALE,
-      category: ListingCategory.RESIDENTIAL,
-      propertyType: "House",
-      bedrooms: 3,
-      bathrooms: 2,
-      parking: 2,
-      erfSize: 620,
-      floorSize: 210,
-      addressText: "17 Mphaphuli Street, Sibasa",
-      lat: -22.949,
-      lng: 30.484,
-      images: [
-        "https://picsum.photos/seed/vprop-1/1200/800",
-        "https://picsum.photos/seed/vprop-1b/1200/800",
-      ],
-      featured: true,
-      publishedAt: new Date("2026-01-20T09:00:00Z"),
-      status: ListingStatus.ACTIVE,
-      locationKey: "Thohoyandou|Sibasa",
-      agentKey: "lufuno",
-    },
-    {
-      title: "Modern Flat Close to University",
-      description:
-        "Two-bedroom apartment with secure parking and open-plan kitchen.",
-      price: 820000,
-      saleType: SaleType.FOR_SALE,
-      category: ListingCategory.RESIDENTIAL,
-      propertyType: "Apartment/Flat",
-      bedrooms: 2,
-      bathrooms: 1,
-      parking: 1,
-      erfSize: null,
-      floorSize: 74,
-      addressText: "5 Maniini Heights, Thohoyandou",
-      lat: -22.965,
-      lng: 30.451,
-      images: [
-        "https://picsum.photos/seed/vprop-2/1200/800",
-        "https://picsum.photos/seed/vprop-2b/1200/800",
-        "https://picsum.photos/seed/vprop-2c/1200/800",
-      ],
-      featured: true,
-      publishedAt: new Date("2026-01-25T09:00:00Z"),
-      status: ListingStatus.ACTIVE,
-      locationKey: "Thohoyandou|Maniini",
-      agentKey: "mpho",
-    },
-    {
-      title: "Vacant Land in Songozwi Extension",
-      description:
-        "Well-positioned stand suitable for a family home or small investment build.",
-      price: 295000,
-      saleType: SaleType.FOR_SALE,
-      category: ListingCategory.LAND,
-      propertyType: "Vacant Land/Plot",
-      bedrooms: null,
-      bathrooms: null,
-      parking: null,
-      erfSize: 850,
-      floorSize: null,
-      addressText: "Plot 114 Songozwi Extension",
-      lat: -23.046,
-      lng: 29.903,
-      images: [
-        "https://picsum.photos/seed/vprop-3/1200/800",
-        "https://picsum.photos/seed/vprop-3b/1200/800",
-        "https://picsum.photos/seed/vprop-3c/1200/800",
-      ],
-      status: ListingStatus.ACTIVE,
-      locationKey: "Louis Trichardt (Makhado)|Songozwi",
-      agentKey: "lufuno",
-    },
-    {
-      title: "Operating Citrus Farm near Musina",
-      description:
-        "Income-generating farm with irrigation rights and worker accommodation.",
-      price: 5400000,
-      saleType: SaleType.FOR_SALE,
-      category: ListingCategory.FARM,
-      propertyType: "Farm",
-      bedrooms: 4,
-      bathrooms: 3,
-      parking: 4,
-      erfSize: 420000,
-      floorSize: 380,
-      addressText: "R525 North, Musina",
-      lat: -22.34,
-      lng: 30.04,
-      images: [
-        "https://picsum.photos/seed/vprop-4/1200/800",
-        "https://picsum.photos/seed/vprop-4b/1200/800",
-      ],
-      featured: true,
-      publishedAt: new Date("2026-01-18T09:00:00Z"),
-      status: ListingStatus.ACTIVE,
-      locationKey: "Musina|Nancefield",
-      agentKey: "mpho",
-    },
-    {
-      title: "Three-Bed Rental in Malamulele",
-      description: "Neat rental home with prepaid electricity and fenced yard.",
-      price: 7800,
-      saleType: SaleType.TO_RENT,
-      category: ListingCategory.RESIDENTIAL,
-      propertyType: "House",
-      bedrooms: 3,
-      bathrooms: 2,
-      parking: 1,
-      erfSize: 450,
-      floorSize: 160,
-      addressText: "27 Main Road, Section E",
-      lat: -23.012,
-      lng: 30.664,
-      images: [
-        "https://picsum.photos/seed/vprop-5/1200/800",
-        "https://picsum.photos/seed/vprop-5b/1200/800",
-        "https://picsum.photos/seed/vprop-5c/1200/800",
-      ],
-      status: ListingStatus.ACTIVE,
-      locationKey: "Malamulele|Section E",
-      agentKey: "lufuno",
-    },
-    {
-      title: "Rental Flat in Makhado Newtown",
-      description:
-        "Sunny one-bedroom flat with private entrance and reliable water backup.",
-      price: 5600,
-      saleType: SaleType.TO_RENT,
-      category: ListingCategory.RESIDENTIAL,
-      propertyType: "Apartment/Flat",
-      bedrooms: 1,
-      bathrooms: 1,
-      parking: 1,
-      erfSize: null,
-      floorSize: 58,
-      addressText: "31 Newtown Street, Makhado",
-      lat: -23.055,
-      lng: 29.893,
-      images: [
-        "https://picsum.photos/seed/vprop-6/1200/800",
-        "https://picsum.photos/seed/vprop-6b/1200/800",
-        "https://picsum.photos/seed/vprop-6c/1200/800",
-      ],
-      status: ListingStatus.ACTIVE,
-      locationKey: "Louis Trichardt (Makhado)|Newtown",
-      agentKey: "mpho",
-    },
-    {
-      title: "Retail Shop Front in Makhado CBD",
-      description:
-        "Street-facing retail space with high foot traffic and storage.",
-      price: 2100000,
-      saleType: SaleType.FOR_SALE,
-      category: ListingCategory.COMMERCIAL,
-      propertyType: "Retail",
-      bedrooms: null,
-      bathrooms: 2,
-      parking: 8,
-      erfSize: 900,
-      floorSize: 320,
-      addressText: "95 Krogh Street, Makhado",
-      lat: -23.046,
-      lng: 29.903,
-      images: [
-        "https://picsum.photos/seed/vprop-7/1200/800",
-        "https://picsum.photos/seed/vprop-7b/1200/800",
-      ],
-      featured: true,
-      publishedAt: new Date("2026-01-16T09:00:00Z"),
-      status: ListingStatus.ACTIVE,
-      locationKey: "Louis Trichardt (Makhado)|Newtown",
-      agentKey: "tshifhiwa",
-    },
-    {
-      title: "Office Suite To Let in Thohoyandou",
-      description:
-        "First-floor office suite with reception area and fibre-ready setup.",
-      price: 22000,
-      saleType: SaleType.TO_RENT,
-      category: ListingCategory.COMMERCIAL,
-      propertyType: "Office",
-      bedrooms: null,
-      bathrooms: 1,
-      parking: 6,
-      erfSize: null,
-      floorSize: 180,
-      addressText: "12 Mphephu Drive, Thohoyandou",
-      lat: -22.954,
-      lng: 30.452,
-      images: [
-        "https://picsum.photos/seed/vprop-8/1200/800",
-        "https://picsum.photos/seed/vprop-8b/1200/800",
-        "https://picsum.photos/seed/vprop-8c/1200/800",
-      ],
-      status: ListingStatus.ACTIVE,
-      locationKey: "Thohoyandou|Sibasa",
-      agentKey: "tshifhiwa",
-    },
-    {
-      title: "Warehouse Yard in Musina Logistics Zone",
-      description:
-        "Secure warehouse with roller doors and fenced truck access yard.",
-      price: 32000,
-      saleType: SaleType.TO_RENT,
-      category: ListingCategory.COMMERCIAL,
-      propertyType: "Warehouse",
-      bedrooms: null,
-      bathrooms: 2,
-      parking: 10,
-      erfSize: 2400,
-      floorSize: 620,
-      addressText: "1 Border Freight Road, Musina",
-      lat: -22.347,
-      lng: 30.04,
-      images: ["https://picsum.photos/seed/vprop-9/1200/800"],
-      status: ListingStatus.ACTIVE,
-      locationKey: "Musina|Nancefield",
-      agentKey: "tshifhiwa",
-    },
-    {
-      title: "Mixed-Use Building For Sale",
-      description:
-        "Ground-floor retail with upper-level office suites and stable tenancy.",
-      price: 4650000,
-      saleType: SaleType.FOR_SALE,
-      category: ListingCategory.COMMERCIAL,
-      propertyType: "Mixed Use",
-      bedrooms: null,
-      bathrooms: 4,
-      parking: 14,
-      erfSize: 1350,
-      floorSize: 780,
-      addressText: "28 Songozwi Drive, Makhado",
-      lat: -23.045,
-      lng: 29.901,
-      images: ["https://picsum.photos/seed/vprop-10/1200/800"],
-      featured: true,
-      publishedAt: new Date("2026-01-14T09:00:00Z"),
-      status: ListingStatus.ACTIVE,
-      locationKey: "Louis Trichardt (Makhado)|Songozwi",
-      agentKey: "tshifhiwa",
-    },
-    {
-      title: "Ridge View Development Phase 1",
-      description:
-        "Serviced stands in a planned residential development with phased release.",
-      price: 0,
-      saleType: SaleType.FOR_SALE,
-      category: ListingCategory.DEVELOPMENT,
-      propertyType: "Development",
-      bedrooms: null,
-      bathrooms: null,
-      parking: null,
-      erfSize: 500,
-      floorSize: null,
-      addressText: "Ridge View Estate, Thohoyandou",
-      lat: -22.958,
-      lng: 30.446,
-      images: ["https://picsum.photos/seed/vprop-11/1200/800"],
-      publishedAt: null,
-      status: ListingStatus.DRAFT,
-      locationKey: "Thohoyandou|Maniini",
-      agentKey: "lufuno",
-    },
-    {
-      title: "Estate Home Awaiting Review",
-      description:
-        "Four-bedroom family listing submitted for admin review and publication.",
-      price: 1840000,
-      saleType: SaleType.FOR_SALE,
-      category: ListingCategory.RESIDENTIAL,
-      propertyType: "House",
-      bedrooms: 4,
-      bathrooms: 2,
-      parking: 2,
-      erfSize: 700,
-      floorSize: 240,
-      addressText: "9 Maungani Crescent, Thohoyandou",
-      lat: -22.958,
-      lng: 30.448,
-      images: [
-        "https://picsum.photos/seed/vprop-13/1200/800",
-        "https://picsum.photos/seed/vprop-13b/1200/800",
-        "https://picsum.photos/seed/vprop-13c/1200/800",
-      ],
-      publishedAt: null,
-      status: ListingStatus.PENDING_REVIEW,
-      locationKey: "Thohoyandou|Sibasa",
-      agentKey: "lufuno",
-    },
-    {
-      title: "Townhouse Rental with Backup Water",
-      description:
-        "Two-bedroom townhouse in a secure complex with communal play area.",
-      price: 7200,
-      saleType: SaleType.TO_RENT,
-      category: ListingCategory.RESIDENTIAL,
-      propertyType: "Townhouse",
-      bedrooms: 2,
-      bathrooms: 1,
-      parking: 1,
-      erfSize: null,
-      floorSize: 88,
-      addressText: "7 Heritage Close, Thohoyandou",
-      lat: -22.964,
-      lng: 30.455,
-      images: ["https://picsum.photos/seed/vprop-12/1200/800"],
-      featured: true,
-      publishedAt: new Date("2026-01-22T09:00:00Z"),
-      status: ListingStatus.ACTIVE,
-      locationKey: "Thohoyandou|Maniini",
-      agentKey: "mpho",
-    },
-  ];
+  for (let index = 0; index < syntheticListingCount; index += 1) {
+    const status = getListingStatus(index);
+    const template =
+      status === ListingStatus.SOLD
+        ? listingTemplates.filter(
+            (entry) => entry.saleType === SaleType.FOR_SALE,
+          )[index % 6]
+        : status === ListingStatus.RENTED
+          ? listingTemplates.filter(
+              (entry) => entry.saleType === SaleType.TO_RENT,
+            )[index % 4]
+          : listingTemplates[index % listingTemplates.length];
+    const location = seedLocations[index % seedLocations.length];
+    const subAreas = subAreasByLocationKey[location.key] ?? [];
+    const subArea = subAreas.length > 0 ? subAreas[index % subAreas.length] : null;
+    const locationId = subArea
+      ? await getOrCreateSubAreaLocationId(location, subArea)
+      : (baseLocationIds.get(location.key) as string);
+    const timing = getTiming(index, status);
+    const agent = createdAgents.get(syntheticAgents[index % syntheticAgents.length].key);
 
-  const expansionAgentKeys = ["lufuno", "mpho", "tshifhiwa"] as const;
-  const expandedTownListings: SeedListing[] = Object.entries(
-    vhembeTownExpansionByMunicipality,
-  ).flatMap(([localMunicipality, towns], municipalityIndex) =>
-    towns.flatMap((town, townIndex) => {
-      const listingSeed = municipalityIndex * 20 + townIndex;
-      const municipalityLabel = localMunicipality.replace(/-/g, " ");
-      const agentKey =
-        expansionAgentKeys[
-          (municipalityIndex + townIndex) % expansionAgentKeys.length
-        ];
-
-      return [
-        {
-          title: `Family Home in ${town}`,
-          description: `Well-located three-bedroom home with secure yard in ${municipalityLabel}.`,
-          price: 890000 + listingSeed * 12000,
-          saleType: SaleType.FOR_SALE,
-          category: ListingCategory.RESIDENTIAL,
-          propertyType: "House",
-          bedrooms: 3,
-          bathrooms: 2,
-          parking: 2,
-          erfSize: 550 + listingSeed * 8,
-          floorSize: 170,
-          addressText: `${20 + listingSeed} Main Road, ${town}`,
-          lat: null,
-          lng: null,
-          images: houseListingImagePaths.slice(0, 4),
-          publishedAt: new Date("2026-01-13T09:00:00Z"),
-          status: ListingStatus.ACTIVE,
-          locationKey: `${town}|${town}`,
-          agentKey,
-        },
-        {
-          title: `Vacant Land in ${town}`,
-          description: `Level stand with straightforward access in ${municipalityLabel}.`,
-          price: 260000 + listingSeed * 7000,
-          saleType: SaleType.FOR_SALE,
-          category: ListingCategory.LAND,
-          propertyType: "Vacant Land/Plot",
-          bedrooms: null,
-          bathrooms: null,
-          parking: null,
-          erfSize: 900 + listingSeed * 12,
-          floorSize: null,
-          addressText: `Plot ${100 + listingSeed}, ${town}`,
-          lat: null,
-          lng: null,
-          images: landListingImagePaths.slice(0, 4),
-          publishedAt: new Date("2026-01-15T09:00:00Z"),
-          status: ListingStatus.ACTIVE,
-          locationKey: `${town}|${town}`,
-          agentKey,
-        },
-      ];
-    }),
-  );
-  listings.push(...expandedTownListings);
-
-  await Promise.all(
-    listings.map(async (listing, listingIndex) => {
-      const seededImages = getResolvedSeedListingImages(listing, listingIndex);
-      return prisma.listing.create({
-        data: {
-          title: listing.title,
-          description: listing.description,
-          price: listing.price,
-          saleType: listing.saleType,
-          category: listing.category,
-          propertyType: listing.propertyType,
-          bedrooms: listing.bedrooms,
-          bathrooms: listing.bathrooms,
-          parking: listing.parking,
-          erfSize: listing.erfSize,
-          floorSize: listing.floorSize,
-          addressText: listing.addressText,
-          lat: listing.lat,
-          lng: listing.lng,
-          images: seededImages,
-          listingImages: {
-            create: seededImages.map((url, index) => ({
-              url,
-              sortOrder: index,
-            })),
-          },
-          featured: listing.featured ?? false,
-          publishedAt:
-            listing.publishedAt !== undefined
-              ? listing.publishedAt
-              : listing.status === ListingStatus.ACTIVE
-                ? new Date("2026-01-12T09:00:00Z")
-                : null,
-          status: listing.status,
-          locationId: await resolveListingLocationId(listing.locationKey),
-          agentId: agentByKey[listing.agentKey].id,
-        },
-      });
-    }),
-  );
-
-  const seededSubAreaExamples = Array.from(seededSubAreasByTown.entries())
-    .sort(([left], [right]) => left.localeCompare(right))
-    .slice(0, 2)
-    .map(([townKey, subAreas]) => `${townKey} (${subAreas.size})`)
-    .join("; ");
-
-  console.log(`Seeded subArea samples: ${seededSubAreaExamples}`);
-  const seededSubAreaSummaryByTown = Array.from(seededSubAreasByTown.entries())
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([townKey, subAreas]) => `${townKey} -> ${subAreas.size}`)
-    .join("; ");
-  console.log(
-    `Seeded subArea counts by municipality/town: ${seededSubAreaSummaryByTown}`,
-  );
-  const townsByMunicipality = new Map<string, Set<string>>();
-  for (const location of locations) {
-    const localMunicipality = location.localMunicipality ?? "unknown";
-    if (!townsByMunicipality.has(localMunicipality)) {
-      townsByMunicipality.set(localMunicipality, new Set<string>());
+    if (!agent) {
+      throw new Error(`Synthetic agent missing for listing index ${index}`);
     }
-    townsByMunicipality.get(localMunicipality)?.add(location.town);
+
+    const coordinates = getCoordinates(location, index);
+    const imagePaths = getListingImagePaths(template.category, index);
+    const listing = await prisma.listing.create({
+      data: {
+        title: `Synthetic Demo: ${template.headline} in ${location.area}`,
+        description: buildDescription(template, location, status),
+        price: getPrice(template, index),
+        saleType:
+          status === ListingStatus.RENTED
+            ? SaleType.TO_RENT
+            : status === ListingStatus.SOLD
+              ? SaleType.FOR_SALE
+              : template.saleType,
+        category: template.category,
+        propertyType: template.propertyType,
+        bedrooms: template.bedrooms,
+        bathrooms: template.bathrooms,
+        parking: template.parking,
+        erfSize:
+          template.erfSize === null ? null : template.erfSize + (index % 4) * 35,
+        floorSize:
+          template.floorSize === null ? null : template.floorSize + (index % 4) * 6,
+        addressText: `${12 + index} ${location.area} Demo Street, ${location.town}`,
+        lat: coordinates.lat,
+        lng: coordinates.lng,
+        images: imagePaths,
+        listingImages: {
+          create: imagePaths.map((url, imageIndex) => ({
+            url,
+            sortOrder: imageIndex,
+          })),
+        },
+        featured: status === ListingStatus.ACTIVE && index % 7 === 0,
+        publishedAt: timing.publishedAt,
+        status,
+        locationId,
+        agentId: agent.id,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    await prisma.$executeRaw`
+      UPDATE "Listing"
+      SET "createdAt" = ${timing.createdAt.toISOString()},
+          "updatedAt" = ${timing.updatedAt.toISOString()}
+      WHERE "id" = ${listing.id}
+    `;
   }
-  const townsPerMunicipalitySummary = Array.from(townsByMunicipality.entries())
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([localMunicipality, towns]) => `${localMunicipality}: ${towns.size}`)
-    .join("; ");
-  console.log(`Seeded towns per municipality: ${townsPerMunicipalitySummary}`);
 
   await prisma.development.createMany({
     data: [
       {
-        name: "Ridge View Estate",
+        name: "Synthetic Demo Ridge View",
         town: "Thohoyandou",
         area: "Maniini",
         description:
-          "Serviced stands and starter homes with planned community facilities.",
+          "Synthetic development record for local QA only. Not a real development.",
         priceFrom: 385000,
       },
       {
-        name: "Makhado Urban Homes",
+        name: "Synthetic Demo Songozwi Village",
         town: "Louis Trichardt (Makhado)",
         area: "Songozwi",
         description:
-          "Mixed housing product focused on affordable family homes.",
+          "Synthetic development record for local QA only. Not a real development.",
         priceFrom: 520000,
       },
       {
-        name: "Musina Logistics Park",
+        name: "Synthetic Demo Border Park",
         town: "Musina",
         area: "Nancefield",
         description:
-          "Commercial development for warehousing and light industrial use.",
+          "Synthetic development record for local QA only. Not a real development.",
         priceFrom: null,
       },
       {
-        name: "Malamulele East Gardens",
+        name: "Synthetic Demo East Gardens",
         town: "Malamulele",
         area: "Section E",
         description:
-          "Planned residential extension with phased stand releases.",
+          "Synthetic development record for local QA only. Not a real development.",
         priceFrom: 290000,
       },
     ],
   });
+
+  const [agentCount, listingRows, locationCount] = await Promise.all([
+    prisma.agent.count(),
+    prisma.listing.findMany({
+      select: {
+        status: true,
+        publishedAt: true,
+        updatedAt: true,
+      },
+      orderBy: {
+        createdAt: "asc",
+      },
+    }),
+    prisma.location.count(),
+  ]);
+
+  if (agentCount !== syntheticAgentCount) {
+    throw new Error(
+      `Expected ${syntheticAgentCount} synthetic agents, got ${agentCount}.`,
+    );
+  }
+
+  if (listingRows.length !== syntheticListingCount) {
+    throw new Error(
+      `Expected ${syntheticListingCount} synthetic listings, got ${listingRows.length}.`,
+    );
+  }
+
+  const statusCounts = listingRows.reduce<Record<string, number>>(
+    (accumulator, listing) => {
+      accumulator[listing.status] = (accumulator[listing.status] ?? 0) + 1;
+      return accumulator;
+    },
+    {},
+  );
+
+  const activeFreshnessSummary = listingRows.reduce<{
+    fresh: number;
+    nearThreshold: number;
+    stale: number;
+  }>(
+    (accumulator, listing) => {
+      if (!listing.publishedAt || listing.status !== ListingStatus.ACTIVE) {
+        return accumulator;
+      }
+
+      const freshness = getListingFreshnessState({
+        updatedAt: listing.updatedAt,
+        publishedAt: listing.publishedAt,
+        now,
+      });
+      const ageDays = Math.floor(
+        (now.getTime() - freshness.lastConfirmedAt.getTime()) /
+          (24 * 60 * 60 * 1000),
+      );
+
+      if (freshness.isStale) {
+        accumulator.stale += 1;
+      } else if (ageDays >= listingFreshnessWindowDays - 2) {
+        accumulator.nearThreshold += 1;
+      } else {
+        accumulator.fresh += 1;
+      }
+
+      return accumulator;
+    },
+    {
+      fresh: 0,
+      nearThreshold: 0,
+      stale: 0,
+    },
+  );
+
+  console.log(
+    JSON.stringify(
+      {
+        seededAgents: agentCount,
+        seededListings: listingRows.length,
+        seededLocations: locationCount,
+        statusCounts,
+        activeFreshnessSummary,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
 main()

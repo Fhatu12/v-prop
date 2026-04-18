@@ -1,0 +1,12 @@
+<svg width="1600" height="900" viewBox="0 0 1600 900" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1600" height="900" fill="#F8F1DD"/>
+  <rect y="520" width="1600" height="380" fill="#B9C98A"/>
+  <path d="M0 610C160 560 260 560 420 610C580 660 700 660 860 610C1020 560 1140 560 1300 610C1420 648 1510 650 1600 626V900H0V610Z" fill="#98B16F"/>
+  <path d="M0 700C160 650 280 650 440 700C600 750 720 750 880 700C1040 650 1160 650 1320 700C1440 736 1532 736 1600 720V900H0V700Z" fill="#7F9C5A"/>
+  <rect x="1040" y="280" width="260" height="170" rx="24" fill="#FFF6E9"/>
+  <text x="1080" y="350" fill="#5A6443" font-family="Arial, sans-serif" font-size="36" font-weight="700">SYNTHETIC</text>
+  <text x="1080" y="396" fill="#5A6443" font-family="Arial, sans-serif" font-size="28">Demo land image</text>
+  <circle cx="260" cy="166" r="58" fill="#FFD977"/>
+  <text x="220" y="796" fill="#4A5833" font-family="Arial, sans-serif" font-size="48" font-weight="700">Synthetic Demo Land</text>
+  <text x="220" y="848" fill="#68764D" font-family="Arial, sans-serif" font-size="28">Abstract placeholder for land and farm stock</text>
+</svg>
