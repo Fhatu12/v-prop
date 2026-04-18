@@ -10,6 +10,10 @@ import {
   uiSectionCardClass,
 } from "@/components/ui";
 import { formatCurrency, getImageUrls, toDisplayImageUrl } from "@/lib/format";
+import {
+  formatListingIsoDate,
+  getListingFreshnessState,
+} from "@/lib/listing-freshness";
 import { prisma } from "@/lib/prisma";
 
 type PageProps = {
@@ -81,10 +85,6 @@ export async function generateMetadata({
   };
 }
 
-function formatIsoDate(value: Date | string): string {
-  return new Date(value).toISOString().slice(0, 10);
-}
-
 function formatCategoryLabel(category: string): string {
   return category
     .split("_")
@@ -118,6 +118,13 @@ export default async function ListingDetailsPage({ params }: PageProps) {
   const backHref = listing.saleType === "FOR_SALE" ? "/for-sale" : "/to-rent";
   const safePhone = listing.agent?.phone?.replace(/\s+/g, "") ?? "";
   const categoryLabel = formatCategoryLabel(listing.category);
+  const freshness = getListingFreshnessState({
+    updatedAt: listing.updatedAt,
+    publishedAt: listing.publishedAt,
+  });
+  const freshnessPillClass = freshness.isStale
+    ? "border-amber-500/40 bg-amber-500/10 text-amber-700"
+    : "border-emerald-500/40 bg-emerald-500/10 text-emerald-700";
   const locationSummary = [
     listing.location.localMunicipality,
     listing.location.town,
@@ -152,7 +159,13 @@ export default async function ListingDetailsPage({ params }: PageProps) {
     },
     {
       label: "Published",
-      value: listing.publishedAt ? formatIsoDate(listing.publishedAt) : "N/A",
+      value: listing.publishedAt
+        ? formatListingIsoDate(listing.publishedAt)
+        : "N/A",
+    },
+    {
+      label: "Last confirmed",
+      value: formatListingIsoDate(freshness.lastConfirmedAt),
     },
     { label: "Reference", value: listing.id.slice(0, 8).toUpperCase() },
   ];
@@ -253,6 +266,28 @@ export default async function ListingDetailsPage({ params }: PageProps) {
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+          <section className={`space-y-3 ${uiSectionCardClass}`}>
+            <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
+              Listing status
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                Live on v-property
+              </span>
+              <span
+                className={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${freshnessPillClass}`}
+              >
+                {freshness.label}
+              </span>
+            </div>
+            <p className="text-sm text-[color:var(--foreground)]">
+              {freshness.helperText}
+            </p>
+            <p className="text-xs text-[color:var(--muted-foreground)]">
+              Last confirmed {formatListingIsoDate(freshness.lastConfirmedAt)}
+            </p>
+          </section>
+
           <section className={`space-y-4 ${uiSectionCardClass}`}>
             <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
               Contact agent
