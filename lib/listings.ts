@@ -47,6 +47,33 @@ let cachedTownOptions: string[] | null = null;
 let townOptionsCacheExpiresAt = 0;
 const sortValues: ListingSort[] = ["newest", "priceAsc", "priceDesc"];
 
+export function buildPublicLiveListingWhere(
+  extraWhere: Prisma.ListingWhereInput = {},
+): Prisma.ListingWhereInput {
+  return {
+    AND: [
+      {
+        status: ListingStatus.ACTIVE,
+      },
+      {
+        publishedAt: {
+          not: null,
+        },
+      },
+      {
+        agent: {
+          is: {
+            ppraVerifiedAt: {
+              not: null,
+            },
+          },
+        },
+      },
+      extraWhere,
+    ],
+  };
+}
+
 function getValue(value: string | string[] | undefined): string | undefined {
   if (Array.isArray(value)) {
     return value[0];
@@ -161,13 +188,9 @@ function buildWhereClause(
   queryOptions: ListingQueryOptions,
   filters: ListingFilters,
 ): Prisma.ListingWhereInput {
-  const whereClause: Prisma.ListingWhereInput = {
+  const whereClause: Prisma.ListingWhereInput = buildPublicLiveListingWhere({
     saleType: queryOptions.saleType,
-    status: ListingStatus.ACTIVE,
-    publishedAt: {
-      not: null,
-    },
-  };
+  });
 
   if (queryOptions.includeCategories?.length) {
     whereClause.category = { in: queryOptions.includeCategories };
@@ -407,6 +430,11 @@ export async function getTownOptions(): Promise<string[]> {
   }
 
   const locations = await prisma.location.findMany({
+    where: {
+      listings: {
+        some: buildPublicLiveListingWhere(),
+      },
+    },
     select: {
       town: true,
     },
@@ -425,6 +453,11 @@ export async function getTownOptions(): Promise<string[]> {
 
 export async function getAreaDrilldown(): Promise<Record<string, string[]>> {
   const locations = await prisma.location.findMany({
+    where: {
+      listings: {
+        some: buildPublicLiveListingWhere(),
+      },
+    },
     select: {
       town: true,
       area: true,
@@ -449,6 +482,11 @@ export async function getTownRouteMap(): Promise<
   Record<string, TownRouteMapEntry>
 > {
   const locations = await prisma.location.findMany({
+    where: {
+      listings: {
+        some: buildPublicLiveListingWhere(),
+      },
+    },
     select: {
       province: true,
       district: true,
@@ -504,6 +542,9 @@ export async function getVhembeLocalMunicipalityDirectory(): Promise<
       localMunicipality: {
         not: null,
       },
+      listings: {
+        some: buildPublicLiveListingWhere(),
+      },
     },
     select: {
       localMunicipality: true,
@@ -514,11 +555,7 @@ export async function getVhembeLocalMunicipalityDirectory(): Promise<
   });
 
   const listingLocations = await prisma.listing.findMany({
-    where: {
-      status: ListingStatus.ACTIVE,
-      publishedAt: {
-        not: null,
-      },
+    where: buildPublicLiveListingWhere({
       location: {
         is: {
           province: "Limpopo",
@@ -528,7 +565,7 @@ export async function getVhembeLocalMunicipalityDirectory(): Promise<
           },
         },
       },
-    },
+    }),
     select: {
       location: {
         select: {
@@ -602,6 +639,9 @@ export async function getVhembeTownDirectoryByLocalMunicipality(
       localMunicipality: {
         not: null,
       },
+      listings: {
+        some: buildPublicLiveListingWhere(),
+      },
     },
     select: {
       localMunicipality: true,
@@ -627,11 +667,7 @@ export async function getVhembeTownDirectoryByLocalMunicipality(
     .map((location) => location.town);
 
   const townListingLocations = await prisma.listing.findMany({
-    where: {
-      status: ListingStatus.ACTIVE,
-      publishedAt: {
-        not: null,
-      },
+    where: buildPublicLiveListingWhere({
       location: {
         is: {
           province: "Limpopo",
@@ -639,7 +675,7 @@ export async function getVhembeTownDirectoryByLocalMunicipality(
           localMunicipality,
         },
       },
-    },
+    }),
     select: {
       location: {
         select: {
@@ -696,6 +732,9 @@ export async function getVhembeSubAreaDirectoryByLocation(
         subArea: {
           not: null,
         },
+        listings: {
+          some: buildPublicLiveListingWhere(),
+        },
       },
       select: {
         subArea: true,
@@ -704,11 +743,7 @@ export async function getVhembeSubAreaDirectoryByLocation(
       orderBy: [{ subArea: "asc" }],
     }),
     prisma.listing.findMany({
-      where: {
-        status: ListingStatus.ACTIVE,
-        publishedAt: {
-          not: null,
-        },
+      where: buildPublicLiveListingWhere({
         location: {
           is: {
             province: "Limpopo",
@@ -720,7 +755,7 @@ export async function getVhembeSubAreaDirectoryByLocation(
             },
           },
         },
-      },
+      }),
       select: {
         saleType: true,
         location: {
@@ -876,6 +911,9 @@ export async function getSubAreaOptions(
         subArea: {
           not: null,
         },
+        listings: {
+          some: buildPublicLiveListingWhere(),
+        },
       },
       select: {
         subArea: true,
@@ -884,7 +922,7 @@ export async function getSubAreaOptions(
       orderBy: [{ subArea: "asc" }],
     }),
     prisma.listing.findMany({
-      where: {
+      where: buildPublicLiveListingWhere({
         location: {
           is: {
             localMunicipality,
@@ -894,7 +932,7 @@ export async function getSubAreaOptions(
             },
           },
         },
-      },
+      }),
       select: {
         location: {
           select: {

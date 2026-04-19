@@ -19,7 +19,8 @@ export default function PrivacyPage() {
       </p>
       <p className="text-sm text-[color:var(--foreground)]">
         This data is used to respond to enquiries, improve listing support, and
-        monitor service quality. We do not sell lead data.
+        monitor service quality. We may forward listing enquiries to the
+        relevant listing practitioner. We do not sell lead data.
       </p>
       <p className="text-sm text-[color:var(--foreground)]">
         Lead records are retained for operational needs and may be removed on

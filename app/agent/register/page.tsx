@@ -7,7 +7,8 @@ import { isAgentAuthenticated } from "@/lib/agent-auth-server";
 
 export const metadata: Metadata = {
   title: "Agent Register | v-property",
-  description: "Create an agent account to manage your own listings.",
+  description:
+    "Create a practitioner account to manage listings for the v-property portal.",
 };
 
 export default async function AgentRegisterPage() {
@@ -22,6 +23,8 @@ export default async function AgentRegisterPage() {
       </h1>
       <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">
         Register your agency account to create and submit listings for review.
+        Live publication remains operator-controlled and limited to verified
+        PPRA practitioners.
       </p>
       <div className="mt-5">
         <AgentRegisterForm />

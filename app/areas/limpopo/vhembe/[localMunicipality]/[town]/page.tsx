@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ListingStatus, SaleType } from "@prisma/client";
+import { SaleType } from "@prisma/client";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ListingCard } from "@/components/listing-card";
@@ -11,6 +11,7 @@ import {
   uiSectionCardClass,
 } from "@/components/ui";
 import {
+  buildPublicLiveListingWhere,
   getVhembeSubAreaDirectoryByLocation,
   resolveVhembeTownByMunicipalitySlugs,
 } from "@/lib/listings";
@@ -75,11 +76,7 @@ export default async function MunicipalityTownAreaPage({ params }: PageProps) {
     notFound();
   }
 
-  const whereBase = {
-    status: ListingStatus.ACTIVE,
-    publishedAt: {
-      not: null,
-    },
+  const whereBase = buildPublicLiveListingWhere({
     location: {
       is: {
         province: "Limpopo",
@@ -88,7 +85,7 @@ export default async function MunicipalityTownAreaPage({ params }: PageProps) {
         town: townEntry.town,
       },
     },
-  } as const;
+  });
 
   const [forSaleCount, toRentCount, newestListings, subAreas] =
     await Promise.all([

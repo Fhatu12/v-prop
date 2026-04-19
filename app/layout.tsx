@@ -19,7 +19,7 @@ const headingFont = Playfair_Display({
 export const metadata: Metadata = {
   title: "v-property | Vhembe Property Listings",
   description:
-    "v-property helps you browse Vhembe property listings for sale and rent.",
+    "v-property helps you browse verified practitioner property listings in Vhembe and forward enquiries.",
 };
 
 export default function RootLayout({

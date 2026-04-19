@@ -66,6 +66,7 @@ model Agent {
   email      String    @unique
   agencyName String
   avatarUrl  String?
+  ppraVerifiedAt DateTime?
   createdAt  DateTime  @default(now())
   listings   Listing[]
   user       AgentUser?

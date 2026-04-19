@@ -17,6 +17,12 @@ export default function DisclaimerPage() {
         advice.
       </p>
       <p className="text-sm text-[color:var(--foreground)]">
+        v-property operates as a portal and enquiry-forwarding service only. It
+        does not represent buyers, sellers, landlords, or tenants in
+        negotiations and does not handle deposits, rent, or other transaction
+        money.
+      </p>
+      <p className="text-sm text-[color:var(--foreground)]">
         Listings, photos, prices, and status are subject to change and may be
         updated or removed at any time.
       </p>

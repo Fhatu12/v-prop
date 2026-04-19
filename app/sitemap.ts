@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { ListingStatus } from "@prisma/client";
+import { buildPublicLiveListingWhere } from "@/lib/listings";
 import { prisma } from "@/lib/prisma";
 
 const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
@@ -74,12 +74,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const listingEntries = await prisma.listing
     .findMany({
-      where: {
-        status: ListingStatus.ACTIVE,
-        publishedAt: {
-          not: null,
-        },
-      },
+      where: buildPublicLiveListingWhere(),
       select: {
         id: true,
         updatedAt: true,
@@ -97,6 +92,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         district: "Vhembe",
         localMunicipality: {
           not: null,
+        },
+        listings: {
+          some: buildPublicLiveListingWhere(),
         },
       },
       select: {
@@ -119,6 +117,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         },
         subArea: {
           not: null,
+        },
+        listings: {
+          some: buildPublicLiveListingWhere(),
         },
       },
       select: {

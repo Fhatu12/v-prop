@@ -51,6 +51,7 @@ export type AdminListingFormValues = {
   agentEmail: string;
   agencyName: string;
   avatarUrl: string;
+  agentPpraVerified: boolean;
 };
 
 type AdminListingInput = {
@@ -81,6 +82,7 @@ type AdminListingInput = {
   agentEmail: string;
   agencyName: string;
   avatarUrl: string | null;
+  agentPpraVerified: boolean;
 };
 
 const saleTypeValues = Object.values(SaleType);
@@ -115,6 +117,7 @@ export const emptyAdminListingFormValues: AdminListingFormValues = {
   agentEmail: "",
   agencyName: "",
   avatarUrl: "",
+  agentPpraVerified: false,
 };
 
 function readString(formData: FormData, key: string): string {
@@ -491,6 +494,7 @@ export function parseAdminListingForm(formData: FormData): {
     agentEmail,
     agencyName,
     avatarUrl,
+    agentPpraVerified: readCheckbox(formData, "agentPpraVerified"),
   };
 
   return {
@@ -534,6 +538,18 @@ async function getOrCreateLocationId(
 }
 
 async function upsertAgentId(input: AdminListingInput): Promise<string> {
+  const existingAgent = await prisma.agent.findUnique({
+    where: {
+      email: input.agentEmail,
+    },
+    select: {
+      ppraVerifiedAt: true,
+    },
+  });
+  const ppraVerifiedAt = input.agentPpraVerified
+    ? existingAgent?.ppraVerifiedAt ?? new Date()
+    : null;
+
   const agent = await prisma.agent.upsert({
     where: {
       email: input.agentEmail,
@@ -543,6 +559,7 @@ async function upsertAgentId(input: AdminListingInput): Promise<string> {
       phone: input.agentPhone,
       agencyName: input.agencyName,
       avatarUrl: input.avatarUrl,
+      ppraVerifiedAt,
     },
     create: {
       name: input.agentName,
@@ -550,6 +567,7 @@ async function upsertAgentId(input: AdminListingInput): Promise<string> {
       email: input.agentEmail,
       agencyName: input.agencyName,
       avatarUrl: input.avatarUrl,
+      ppraVerifiedAt,
     },
     select: {
       id: true,
@@ -677,5 +695,6 @@ export function mapListingToAdminFormValues(
     agentEmail: listing.agent.email,
     agencyName: listing.agent.agencyName,
     avatarUrl: listing.agent.avatarUrl ?? "",
+    agentPpraVerified: Boolean(listing.agent.ppraVerifiedAt),
   };
 }

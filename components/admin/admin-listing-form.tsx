@@ -394,6 +394,27 @@ export function AdminListingForm({
           />
           <ErrorText fieldErrors={state.fieldErrors} field="avatarUrl" />
         </label>
+        <div className="space-y-2 text-sm md:col-span-2">
+          <span className="font-medium">
+            Launch-verified PPRA practitioner
+          </span>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              name="agentPpraVerified"
+              defaultChecked={values.agentPpraVerified}
+              className="h-4 w-4 rounded border-[color:var(--border)]"
+            />
+            <span className="text-[color:var(--foreground)]">
+              Allow this practitioner&apos;s listings to appear in the live
+              public portal
+            </span>
+          </label>
+          <p className="text-xs text-[color:var(--muted-foreground)]">
+            Keep this off for demo data, unverified accounts, or practitioners
+            who are not yet cleared for portal launch.
+          </p>
+        </div>
       </section>
 
       {state.error && (

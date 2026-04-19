@@ -100,6 +100,11 @@ export async function createAdminListingAction(
 
   try {
     const listing = await createAdminListing(input);
+    revalidatePath("/");
+    revalidatePath("/areas");
+    revalidatePath("/areas/limpopo/vhembe");
+    revalidatePath("/estate-agents");
+    revalidatePath("/sitemap.xml");
     revalidatePath("/admin/listings");
     revalidatePath("/for-sale");
     revalidatePath("/to-rent");
@@ -220,6 +225,11 @@ export async function updateAdminListingAction(
       }
     }
 
+    revalidatePath("/");
+    revalidatePath("/areas");
+    revalidatePath("/areas/limpopo/vhembe");
+    revalidatePath("/estate-agents");
+    revalidatePath("/sitemap.xml");
     revalidatePath("/admin/listings");
     revalidatePath(`/admin/listings/${listingId}`);
     revalidatePath(`/listing/${listingId}`);
@@ -258,6 +268,11 @@ export async function deleteAdminListingAction(
 
   try {
     await deleteAdminListing(listingId);
+    revalidatePath("/");
+    revalidatePath("/areas");
+    revalidatePath("/areas/limpopo/vhembe");
+    revalidatePath("/estate-agents");
+    revalidatePath("/sitemap.xml");
     revalidatePath("/admin/listings");
     revalidatePath("/for-sale");
     revalidatePath("/to-rent");

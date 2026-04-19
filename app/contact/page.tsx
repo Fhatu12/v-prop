@@ -21,7 +21,7 @@ export default function ContactPage() {
       </section>
       <LeadEnquiryForm
         title="General enquiry"
-        intro="Send us a message and our team will respond as soon as possible."
+        intro="Send a portal support or listing-enquiry message. v-property can route enquiries, but does not provide legal, financial, or negotiation advice and does not handle payments."
         submitLabel="Send message"
         successMessage="Message sent successfully."
       />

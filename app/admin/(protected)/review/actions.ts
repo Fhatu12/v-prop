@@ -34,6 +34,11 @@ function getReviewNote(formData: FormData): string {
 }
 
 function revalidateListingPaths(listingId: string): void {
+  revalidatePath("/");
+  revalidatePath("/areas");
+  revalidatePath("/areas/limpopo/vhembe");
+  revalidatePath("/estate-agents");
+  revalidatePath("/sitemap.xml");
   revalidatePath("/admin/review");
   revalidatePath(`/admin/review/${listingId}`);
   revalidatePath("/admin/listings");
@@ -163,6 +168,30 @@ export async function approvePublishListing(formData: FormData): Promise<void> {
   const reviewedAt = new Date();
 
   try {
+    const reviewableListing = await prisma.listing.findFirst({
+      where: {
+        id: listingId,
+        status: {
+          in: [...reviewActionAllowedStatuses],
+        },
+      },
+      select: {
+        agent: {
+          select: {
+            ppraVerifiedAt: true,
+          },
+        },
+      },
+    });
+
+    if (!reviewableListing) {
+      redirect(`/admin/review/${listingId}?error=not_reviewable`);
+    }
+
+    if (!reviewableListing.agent.ppraVerifiedAt) {
+      redirect(`/admin/review/${listingId}?error=agent_not_ppra_verified`);
+    }
+
     const updated = await prisma.listing.updateMany({
       where: {
         id: listingId,

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { ListingStatus } from "@prisma/client";
 import Image from "next/image";
 import Link from "next/link";
 import heroRuralSettlementImage from "@/public/images/hero/hero-rural-settlement.jpg";
@@ -8,6 +7,7 @@ import { SearchForm } from "@/components/search-form";
 import { uiCardClass, uiSectionCardClass } from "@/components/ui";
 import {
   buildAreaPath,
+  buildPublicLiveListingWhere,
   getTownOptions,
   getTownRouteMap,
   getVhembeLocalMunicipalityDirectory,
@@ -20,7 +20,7 @@ import { prisma } from "@/lib/prisma";
 export const metadata: Metadata = {
   title: "v-property | Home",
   description:
-    "v-property is a Vhembe property search portal for rural to semi-rural listings.",
+    "v-property is a Vhembe property portal for browsing verified practitioner listings and forwarding enquiries.",
 };
 
 const fallbackDrilldown: Record<string, string[]> = {
@@ -83,13 +83,9 @@ export default async function HomePage() {
       getTownRouteMap(),
       getVhembeLocalMunicipalityDirectory(),
       prisma.listing.findMany({
-        where: {
+        where: buildPublicLiveListingWhere({
           featured: true,
-          status: ListingStatus.ACTIVE,
-          publishedAt: {
-            not: null,
-          },
-        },
+        }),
         include: {
           location: true,
           agent: true,
@@ -146,8 +142,9 @@ export default async function HomePage() {
             Start with location, then narrow to the right property
           </h1>
           <p className="mt-3 max-w-3xl text-base leading-relaxed text-[color:var(--primary-foreground)]">
-            Search by buy or rent, then drill down from municipality to town
-            and sub-area.
+            Browse verified practitioner listings by buy or rent, then drill
+            down from municipality to town and sub-area. v-property stays on
+            the portal and enquiry-forwarding side of the transaction.
           </p>
           <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium text-[color:var(--primary-foreground)]/90">
             <span className="rounded-full border border-white/40 bg-white/10 px-3 py-1">
@@ -208,7 +205,7 @@ export default async function HomePage() {
                 href="/estate-agents"
                 className="font-medium text-[var(--brand)]"
               >
-                Find estate agents
+                Verified practitioners
               </Link>
             </div>
           </article>

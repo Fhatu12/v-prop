@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { ListingStatus } from "@prisma/client";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LeadEnquiryForm } from "@/components/lead-enquiry-form";
@@ -14,6 +13,7 @@ import {
   formatListingIsoDate,
   getListingFreshnessState,
 } from "@/lib/listing-freshness";
+import { buildPublicLiveListingWhere } from "@/lib/listings";
 import { prisma } from "@/lib/prisma";
 
 type PageProps = {
@@ -22,13 +22,9 @@ type PageProps = {
 
 async function getListingDetails(id: string) {
   return prisma.listing.findFirst({
-    where: {
+    where: buildPublicLiveListingWhere({
       id,
-      status: ListingStatus.ACTIVE,
-      publishedAt: {
-        not: null,
-      },
-    },
+    }),
     include: {
       location: true,
       agent: true,
@@ -43,16 +39,16 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const listing = await prisma.listing.findUnique({
-    where: { id },
+  const listing = await prisma.listing.findFirst({
+    where: buildPublicLiveListingWhere({
+      id,
+    }),
     select: {
       title: true,
       description: true,
       saleType: true,
       price: true,
       propertyType: true,
-      status: true,
-      publishedAt: true,
       location: {
         select: {
           town: true,
@@ -63,13 +59,6 @@ export async function generateMetadata({
   });
 
   if (!listing) {
-    return {
-      title: "Listing | v-property",
-      description: "View property listing details on v-property.",
-    };
-  }
-
-  if (listing.status !== ListingStatus.ACTIVE || !listing.publishedAt) {
     return {
       title: "Listing | v-property",
       description: "View property listing details on v-property.",
@@ -284,13 +273,18 @@ export default async function ListingDetailsPage({ params }: PageProps) {
               {freshness.helperText}
             </p>
             <p className="text-xs text-[color:var(--muted-foreground)]">
+              v-property lists and forwards enquiries only. It does not
+              negotiate, represent either side, or handle deposits, rent, or
+              other transaction money.
+            </p>
+            <p className="text-xs text-[color:var(--muted-foreground)]">
               Last confirmed {formatListingIsoDate(freshness.lastConfirmedAt)}
             </p>
           </section>
 
           <section className={`space-y-4 ${uiSectionCardClass}`}>
             <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
-              Contact agent
+              Contact listing practitioner
             </h2>
             {listing.agent ? (
               <div className="space-y-2">
@@ -346,7 +340,7 @@ export default async function ListingDetailsPage({ params }: PageProps) {
             <LeadEnquiryForm
               listingId={listing.id}
               title="Send an enquiry"
-              intro="Ask about viewing times, pricing, and property details."
+              intro="Ask the listing practitioner about viewings, pricing, and property details. v-property forwards the enquiry and does not negotiate or handle payments."
             />
           </div>
         </aside>

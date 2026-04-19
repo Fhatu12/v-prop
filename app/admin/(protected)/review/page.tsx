@@ -185,6 +185,17 @@ export default async function AdminReviewQueuePage({
                     <div className="text-xs text-[color:var(--muted-foreground)]">
                       {listing.agent.email}
                     </div>
+                    <div
+                      className={`text-xs ${
+                        listing.agent.ppraVerifiedAt
+                          ? "text-emerald-700"
+                          : "text-amber-700"
+                      }`}
+                    >
+                      {listing.agent.ppraVerifiedAt
+                        ? "PPRA launch verified"
+                        : "Verification required"}
+                    </div>
                   </td>
                   <td className="px-2 py-2">
                     {listing.location.town}, {listing.location.area}

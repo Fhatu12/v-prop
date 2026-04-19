@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ListingStatus, SaleType } from "@prisma/client";
+import { SaleType } from "@prisma/client";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ListingCard } from "@/components/listing-card";
@@ -10,7 +10,11 @@ import {
   uiCardClass,
   uiSectionCardClass,
 } from "@/components/ui";
-import { buildAreaPath, resolveTownBySlug } from "@/lib/listings";
+import {
+  buildAreaPath,
+  buildPublicLiveListingWhere,
+  resolveTownBySlug,
+} from "@/lib/listings";
 import { prisma } from "@/lib/prisma";
 import { areasImages } from "@/lib/section-images";
 
@@ -45,17 +49,13 @@ export default async function TownAreaPage({ params }: PageProps) {
     notFound();
   }
 
-  const whereBase = {
-    status: ListingStatus.ACTIVE,
-    publishedAt: {
-      not: null,
-    },
+  const whereBase = buildPublicLiveListingWhere({
     location: {
       is: {
         town: townEntry.town,
       },
     },
-  } as const;
+  });
 
   const [forSaleCount, toRentCount, newestListings] = await Promise.all([
     prisma.listing.count({

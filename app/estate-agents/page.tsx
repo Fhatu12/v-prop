@@ -6,15 +6,25 @@ import {
   uiSectionCardClass,
 } from "@/components/ui";
 import { toDisplayImageUrl } from "@/lib/format";
+import { buildPublicLiveListingWhere } from "@/lib/listings";
 import { prisma } from "@/lib/prisma";
 
 export default async function EstateAgentsPage() {
   const agents = await prisma.agent
     .findMany({
+      where: {
+        ppraVerifiedAt: {
+          not: null,
+        },
+        listings: {
+          some: buildPublicLiveListingWhere(),
+        },
+      },
       include: {
-        _count: {
+        listings: {
+          where: buildPublicLiveListingWhere(),
           select: {
-            listings: true,
+            id: true,
           },
         },
       },
@@ -36,10 +46,12 @@ export default async function EstateAgentsPage() {
     <main className="space-y-6">
       <section className={uiSectionCardClass}>
         <h1 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
-          Estate Agents
+          Verified listing practitioners
         </h1>
         <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">
-          Contact local Vhembe agencies listed on v-property.
+          Contact verified practitioners whose listings are live on the
+          v-property portal. v-property forwards enquiries only and does not act
+          on either party&apos;s behalf.
         </p>
       </section>
 
@@ -49,7 +61,8 @@ export default async function EstateAgentsPage() {
             No agents listed yet.
           </p>
           <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">
-            Seed data or add agents in the database to populate this page.
+            Verified live practitioners will appear here once launch-eligible
+            listings are published.
           </p>
         </section>
       ) : (
@@ -95,7 +108,8 @@ export default async function EstateAgentsPage() {
                 {agent.email}
               </p>
               <p className="mt-3 text-xs font-medium uppercase tracking-wide text-[color:var(--muted-foreground)]">
-                {agent._count.listings} active and historical listings
+                {agent.listings.length} live portal listing
+                {agent.listings.length === 1 ? "" : "s"}
               </p>
               <Link
                 href={`/for-sale?agentId=${agent.id}`}

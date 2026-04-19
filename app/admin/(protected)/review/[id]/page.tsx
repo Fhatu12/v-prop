@@ -67,6 +67,9 @@ function getErrorMessage(errorCode: string | undefined): string | null {
   if (errorCode === "not_reviewable") {
     return "Only draft and pending-review listings can be changed here.";
   }
+  if (errorCode === "agent_not_ppra_verified") {
+    return "This practitioner is not marked as PPRA-verified for live portal launch. Update the listing agent first.";
+  }
 
   return "Unable to complete that review action.";
 }
@@ -170,6 +173,27 @@ export default async function AdminReviewListingPage({
           <p className="text-sm text-[color:var(--muted-foreground)]">
             {listing.agent.email} | {listing.agent.phone}
           </p>
+          <p className="text-sm text-[color:var(--muted-foreground)]">
+            Launch verification:{" "}
+            <span className="font-medium text-[color:var(--foreground)]">
+              {listing.agent.ppraVerifiedAt
+                ? `PPRA verified on ${listing.agent.ppraVerifiedAt.toLocaleDateString("en-ZA")}`
+                : "Verification required before public publish"}
+            </span>
+          </p>
+          {!listing.agent.ppraVerifiedAt ? (
+            <p className="text-xs text-[color:var(--muted-foreground)]">
+              Use{" "}
+              <Link
+                href={`/admin/listings/${listing.id}`}
+                className="font-medium underline"
+              >
+                Edit listing
+              </Link>{" "}
+              to mark the practitioner as launch-verified before approving this
+              listing.
+            </p>
+          ) : null}
         </div>
         {listing.reviewNote ? (
           <div className="space-y-1">
@@ -227,7 +251,8 @@ export default async function AdminReviewListingPage({
               <input type="hidden" name="listingId" value={listing.id} />
               <input type="hidden" name="csrfToken" value={csrfToken} />
               <p className="text-sm text-[color:var(--muted-foreground)]">
-                Publish this listing immediately.
+                Publish this listing immediately once the practitioner has been
+                marked as PPRA-verified for live portal launch.
               </p>
               <button type="submit" className={uiButtonPrimaryClass}>
                 Approve and publish

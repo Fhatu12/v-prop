@@ -16,6 +16,10 @@ export function SiteFooter({ year }: SiteFooterProps) {
             Vhembe property listings, built for practical local search.
           </p>
           <p className="text-xs text-[color:var(--muted-foreground)]">
+            Portal and enquiry-forwarding service only. v-property does not
+            negotiate or handle transaction money.
+          </p>
+          <p className="text-xs text-[color:var(--muted-foreground)]">
             © {year} v-property
           </p>
         </div>
