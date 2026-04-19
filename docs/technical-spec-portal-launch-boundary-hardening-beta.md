@@ -44,6 +44,17 @@ This slice adds the smallest enforceable repo change needed to support the appro
   - does not negotiate on behalf of users
   - does not provide legal or financial advice
   - does not receive deposits, rent, trust money, or other transaction funds
+- Public legal/information routes for this slice are:
+  - `/contact`
+  - `/how-it-works`
+  - `/privacy`
+  - `/terms`
+  - `/legal`
+- Home hero copy is hardened to the current portal-only beta posture:
+  - `Browse local property listings in Limpopo/Vhembe`
+  - `v-property helps users discover listings and forward enquiries to the relevant listing practitioner or responsible contact.`
+- Listing detail wording should use `Send an enquiry` and state that enquiries are forwarded to the relevant listing practitioner or responsible contact.
+- Footer should expose the legal/info route set, operator contact details, and the current portal-only disclaimer.
 
 ## Seeded Inventory Handling
 

@@ -7,38 +7,61 @@ type SiteFooterProps = {
 export function SiteFooter({ year }: SiteFooterProps) {
   return (
     <footer className="mt-10 border-t border-[color:var(--border)] bg-[color:var(--card)]">
-      <div className="mx-auto grid w-full max-w-6xl gap-4 px-4 py-8 text-sm sm:grid-cols-[1fr_auto] sm:items-end sm:px-6">
-        <div className="space-y-1.5">
+      <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-8 text-sm md:grid-cols-[minmax(0,1.5fr)_auto_auto] md:items-start sm:px-6">
+        <div className="space-y-2">
           <p className="font-serif text-lg font-semibold text-[color:var(--brand)]">
             v-property
           </p>
           <p className="text-[color:var(--muted-foreground)]">
-            Vhembe property listings, built for practical local search.
+            v-property is a property listing and enquiry-forwarding platform
+            focused on Limpopo/Vhembe.
           </p>
           <p className="text-xs text-[color:var(--muted-foreground)]">
-            Portal and enquiry-forwarding service only. v-property does not
-            negotiate or handle transaction money.
+            v-property operates as a portal / listing / enquiry-forwarding
+            platform only. It is not the estate agent and does not negotiate or
+            conclude property transactions on behalf of users.
           </p>
           <p className="text-xs text-[color:var(--muted-foreground)]">
             © {year} v-property
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <Link href="/privacy" className="font-medium text-[color:var(--brand)]">
-            Privacy
-          </Link>
-          <Link href="/terms" className="font-medium text-[color:var(--brand)]">
-            Terms
-          </Link>
-          <Link
-            href="/disclaimer"
-            className="font-medium text-[color:var(--brand)]"
-          >
-            Disclaimer
-          </Link>
-          <Link href="/contact" className="font-medium text-[color:var(--brand)]">
+        <div className="space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
+            Information
+          </p>
+          <div className="flex flex-col gap-2">
+            <Link href="/contact" className="font-medium text-[color:var(--brand)]">
+              Contact
+            </Link>
+            <Link
+              href="/how-it-works"
+              className="font-medium text-[color:var(--brand)]"
+            >
+              How It Works
+            </Link>
+            <Link href="/privacy" className="font-medium text-[color:var(--brand)]">
+              Privacy Notice
+            </Link>
+            <Link href="/terms" className="font-medium text-[color:var(--brand)]">
+              Terms of Use
+            </Link>
+            <Link href="/legal" className="font-medium text-[color:var(--brand)]">
+              Website Disclosures / Legal Information
+            </Link>
+          </div>
+        </div>
+        <div className="space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
             Contact
-          </Link>
+          </p>
+          <div className="flex flex-col gap-2 text-[color:var(--foreground)]">
+            <a href="mailto:info@sikhwarigroup.com" className="font-medium text-[color:var(--brand)]">
+              info@sikhwarigroup.com
+            </a>
+            <a href="tel:+27829974112" className="font-medium text-[color:var(--brand)]">
+              +27829974112
+            </a>
+          </div>
         </div>
       </div>
     </footer>

@@ -284,7 +284,7 @@ export default async function ListingDetailsPage({ params }: PageProps) {
 
           <section className={`space-y-4 ${uiSectionCardClass}`}>
             <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
-              Contact listing practitioner
+              Listing contact
             </h2>
             {listing.agent ? (
               <div className="space-y-2">
@@ -303,7 +303,7 @@ export default async function ListingDetailsPage({ params }: PageProps) {
               </div>
             ) : (
               <p className="text-sm text-[color:var(--muted-foreground)]">
-                Agent details are not available for this listing yet.
+                Listing contact details are not available for this listing yet.
               </p>
             )}
             <div className="flex flex-wrap gap-2">
@@ -329,18 +329,28 @@ export default async function ListingDetailsPage({ params }: PageProps) {
                 </span>
               )}
               <a href="#enquire" className={uiButtonSecondaryClass}>
-                Enquire
+                Send an enquiry
               </a>
             </div>
+            <p className="text-xs text-[color:var(--muted-foreground)]">
+              Enquiries submitted through v-property are forwarded to the
+              relevant listing practitioner or responsible contact for this
+              listing.
+            </p>
             <p className="text-xs text-[color:var(--muted-foreground)]">
               Listing reference: {listing.id.slice(0, 8).toUpperCase()}
             </p>
           </section>
-          <div id="enquire">
+          <div id="enquire" className="space-y-2">
+            <p className="text-xs text-[color:var(--muted-foreground)]">
+              Portal notice: v-property is a listing and enquiry-forwarding
+              platform. It does not negotiate or conclude transactions on
+              behalf of users.
+            </p>
             <LeadEnquiryForm
               listingId={listing.id}
               title="Send an enquiry"
-              intro="Ask the listing practitioner about viewings, pricing, and property details. v-property forwards the enquiry and does not negotiate or handle payments."
+              intro="Use this form to send an enquiry about the listing. v-property forwards it to the relevant listing practitioner or responsible contact and does not negotiate or conclude transactions on behalf of users."
             />
           </div>
         </aside>

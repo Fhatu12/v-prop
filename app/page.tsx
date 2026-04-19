@@ -4,7 +4,12 @@ import Link from "next/link";
 import heroRuralSettlementImage from "@/public/images/hero/hero-rural-settlement.jpg";
 import { ListingCard } from "@/components/listing-card";
 import { SearchForm } from "@/components/search-form";
-import { uiCardClass, uiSectionCardClass } from "@/components/ui";
+import {
+  uiButtonPrimaryClass,
+  uiButtonSecondaryClass,
+  uiCardClass,
+  uiSectionCardClass,
+} from "@/components/ui";
 import {
   buildAreaPath,
   buildPublicLiveListingWhere,
@@ -20,7 +25,7 @@ import { prisma } from "@/lib/prisma";
 export const metadata: Metadata = {
   title: "v-property | Home",
   description:
-    "v-property is a Vhembe property portal for browsing verified practitioner listings and forwarding enquiries.",
+    "Browse local property listings in Limpopo/Vhembe on v-property.",
 };
 
 const fallbackDrilldown: Record<string, string[]> = {
@@ -136,16 +141,23 @@ export default async function HomePage() {
         />
         <div className="relative z-10 max-w-3xl py-6 sm:py-10">
           <p className="text-sm font-semibold uppercase tracking-wide text-[color:var(--primary-foreground)]">
-            Search homes in Vhembe, Limpopo
+            Property portal for Limpopo / Vhembe
           </p>
           <h1 className="font-serif mt-2 text-4xl font-semibold tracking-tight text-[color:var(--primary-foreground)] sm:text-5xl">
-            Start with location, then narrow to the right property
+            Browse local property listings in Limpopo/Vhembe
           </h1>
           <p className="mt-3 max-w-3xl text-base leading-relaxed text-[color:var(--primary-foreground)]">
-            Browse verified practitioner listings by buy or rent, then drill
-            down from municipality to town and sub-area. v-property stays on
-            the portal and enquiry-forwarding side of the transaction.
+            v-property helps users discover listings and forward enquiries to
+            the relevant listing practitioner or responsible contact.
           </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Link href="/for-sale" className={uiButtonPrimaryClass}>
+              Browse listings
+            </Link>
+            <Link href="/how-it-works" className={uiButtonSecondaryClass}>
+              How it works
+            </Link>
+          </div>
           <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium text-[color:var(--primary-foreground)]/90">
             <span className="rounded-full border border-white/40 bg-white/10 px-3 py-1">
               Limpopo

@@ -17,9 +17,9 @@ const headingFont = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "v-property | Vhembe Property Listings",
+  title: "v-property | Limpopo/Vhembe Property Listings",
   description:
-    "v-property helps you browse verified practitioner property listings in Vhembe and forward enquiries.",
+    "v-property is a property listing and enquiry-forwarding platform focused on Limpopo/Vhembe.",
 };
 
 export default function RootLayout({
