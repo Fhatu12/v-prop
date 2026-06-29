@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ListingFreshnessIndicator } from "@/components/listing-freshness-indicator";
 import { LeadEnquiryForm } from "@/components/lead-enquiry-form";
 import { ListingGallery } from "@/components/listing-gallery";
 import {
@@ -88,121 +89,244 @@ export default async function ListingDetailsPage({ params }: PageProps) {
   if (!listing) {
     notFound();
   }
+  const listingData = listing;
 
   const rawImageUrls =
-    listing.listingImages.length > 0
-      ? listing.listingImages.map((image) => image.url)
-      : getImageUrls(listing.images);
+    listingData.listingImages.length > 0
+      ? listingData.listingImages.map((image) => image.url)
+      : getImageUrls(listingData.images);
   const imageUrls = rawImageUrls.map((imageUrl) =>
-    toDisplayImageUrl(imageUrl, listing.category),
+    toDisplayImageUrl(imageUrl, listingData.category),
   );
-  const galleryFallbackImage = toDisplayImageUrl(null, listing.category);
+  const galleryFallbackImage = toDisplayImageUrl(null, listingData.category);
   const gallery = imageUrls.length > 0 ? imageUrls : [galleryFallbackImage];
   const galleryImages = gallery.map((imageUrl, index) => ({
     src: imageUrl,
-    alt: `${listing.title} photo ${index + 1}`,
+    alt: `${listingData.title} photo ${index + 1}`,
   }));
   const saleTypeLabel =
-    listing.saleType === "FOR_SALE" ? "For Sale" : "To Rent";
-  const backHref = listing.saleType === "FOR_SALE" ? "/for-sale" : "/to-rent";
-  const safePhone = listing.agent?.phone?.replace(/\s+/g, "") ?? "";
-  const categoryLabel = formatCategoryLabel(listing.category);
+    listingData.saleType === "FOR_SALE" ? "For Sale" : "To Rent";
+  const backHref =
+    listingData.saleType === "FOR_SALE" ? "/for-sale" : "/to-rent";
+  const safePhone = listingData.agent?.phone?.replace(/\s+/g, "") ?? "";
+  const categoryLabel = formatCategoryLabel(listingData.category);
   const freshness = getListingFreshnessState({
-    updatedAt: listing.updatedAt,
-    publishedAt: listing.publishedAt,
+    updatedAt: listingData.updatedAt,
+    publishedAt: listingData.publishedAt,
   });
-  const freshnessPillClass = freshness.isStale
-    ? "border-amber-500/40 bg-amber-500/10 text-amber-700"
-    : "border-emerald-500/40 bg-emerald-500/10 text-emerald-700";
   const locationSummary = [
-    listing.location.localMunicipality,
-    listing.location.town,
-    listing.location.area,
-    listing.location.subArea,
+    listingData.location.localMunicipality,
+    listingData.location.town,
+    listingData.location.area,
+    listingData.location.subArea,
   ]
     .filter((part) => Boolean(part && part.trim()))
     .join(", ");
   const mapHref =
-    typeof listing.lat === "number" && typeof listing.lng === "number"
-      ? `https://www.openstreetmap.org/?mlat=${listing.lat}&mlon=${listing.lng}#map=15/${listing.lat}/${listing.lng}`
+    typeof listingData.lat === "number" && typeof listingData.lng === "number"
+      ? `https://www.openstreetmap.org/?mlat=${listingData.lat}&mlon=${listingData.lng}#map=15/${listingData.lat}/${listingData.lng}`
       : null;
   const quickFacts = [
-    { label: "Bedrooms", value: listing.bedrooms ?? "N/A" },
-    { label: "Bathrooms", value: listing.bathrooms ?? "N/A" },
-    { label: "Parking", value: listing.parking ?? "N/A" },
-    { label: "Property type", value: listing.propertyType },
+    { label: "Bedrooms", value: listingData.bedrooms ?? "N/A" },
+    { label: "Bathrooms", value: listingData.bathrooms ?? "N/A" },
+    { label: "Parking", value: listingData.parking ?? "N/A" },
+    { label: "Property type", value: listingData.propertyType },
   ];
   const detailFacts = [
     { label: "Sale type", value: saleTypeLabel },
     { label: "Category", value: categoryLabel },
-    { label: "Bedrooms", value: listing.bedrooms ?? "N/A" },
-    { label: "Bathrooms", value: listing.bathrooms ?? "N/A" },
-    { label: "Parking", value: listing.parking ?? "N/A" },
+    { label: "Bedrooms", value: listingData.bedrooms ?? "N/A" },
+    { label: "Bathrooms", value: listingData.bathrooms ?? "N/A" },
+    { label: "Parking", value: listingData.parking ?? "N/A" },
     {
       label: "Erf size",
-      value: listing.erfSize ? `${listing.erfSize} sqm` : "N/A",
+      value: listingData.erfSize ? `${listingData.erfSize} sqm` : "N/A",
     },
     {
       label: "Floor size",
-      value: listing.floorSize ? `${listing.floorSize} sqm` : "N/A",
+      value: listingData.floorSize ? `${listingData.floorSize} sqm` : "N/A",
     },
     {
       label: "Published",
-      value: listing.publishedAt
-        ? formatListingIsoDate(listing.publishedAt)
+      value: listingData.publishedAt
+        ? formatListingIsoDate(listingData.publishedAt)
         : "N/A",
     },
     {
       label: "Last confirmed",
       value: formatListingIsoDate(freshness.lastConfirmedAt),
     },
-    { label: "Reference", value: listing.id.slice(0, 8).toUpperCase() },
+    { label: "Reference", value: listingData.id.slice(0, 8).toUpperCase() },
   ];
+  const listingReference = listingData.id.slice(0, 8).toUpperCase();
+
+  function renderEnquiryPanel() {
+    return (
+      <section className={`space-y-5 ${uiSectionCardClass}`}>
+        <div className="space-y-3 border-b border-[color:var(--border)] pb-5">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted-foreground)]">
+            Listing trust
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <span className="rounded-full border border-emerald-700/20 bg-emerald-600/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-emerald-800">
+              Live on v-property
+            </span>
+            <ListingFreshnessIndicator
+              isStale={freshness.isStale}
+              text={freshness.label}
+              variant="pill"
+            />
+          </div>
+          <p className="text-sm text-[color:var(--foreground)]">
+            {freshness.helperText}
+          </p>
+          <p className="text-xs text-[color:var(--muted-foreground)]">
+            Last confirmed {formatListingIsoDate(freshness.lastConfirmedAt)}
+          </p>
+        </div>
+
+        <div className="space-y-3 border-b border-[color:var(--border)] pb-5">
+          <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
+            Enquire about this property
+          </h2>
+          <p className="text-sm text-[color:var(--muted-foreground)]">
+            v-property forwards enquiries to the relevant listing practitioner
+            or responsible contact and does not negotiate or conclude
+            transactions on behalf of users.
+          </p>
+          {listingData.agent ? (
+            <div className="space-y-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--muted)] px-4 py-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--muted-foreground)]">
+                Listing contact
+              </p>
+              {listingData.agent.agencyName ? (
+                <p className="text-sm font-medium text-[color:var(--primary)]">
+                  {listingData.agent.agencyName}
+                </p>
+              ) : null}
+              <p className="text-sm text-[color:var(--foreground)]">
+                {listingData.agent.name}
+              </p>
+              <p className="text-sm text-[color:var(--foreground)]">
+                {listingData.agent.phone}
+              </p>
+              <p className="text-sm text-[color:var(--foreground)]">
+                {listingData.agent.email}
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-[color:var(--muted-foreground)]">
+              Listing contact details are not available for this listing yet.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <a href="#enquire" className={uiButtonPrimaryClass}>
+              Send enquiry
+            </a>
+            {listingData.agent?.phone ? (
+              <a href={`tel:${safePhone}`} className={uiButtonSecondaryClass}>
+                Call
+              </a>
+            ) : (
+              <span className="rounded-2xl border border-[color:var(--border)] px-4 py-2.5 text-xs text-[color:var(--muted-foreground)]">
+                Call unavailable
+              </span>
+            )}
+            {listingData.agent?.email ? (
+              <a
+                href={`mailto:${listingData.agent.email}`}
+                className={uiButtonSecondaryClass}
+              >
+                Email
+              </a>
+            ) : (
+              <span className="rounded-2xl border border-[color:var(--border)] px-4 py-2.5 text-xs text-[color:var(--muted-foreground)]">
+                Email unavailable
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-[color:var(--muted-foreground)]">
+            Listing reference: {listingReference}
+          </p>
+        </div>
+
+        <div id="enquire" className="scroll-mt-24">
+          <LeadEnquiryForm
+            listingId={listingData.id}
+            title="Send an enquiry"
+            intro="Use this form to send an enquiry about the listing. v-property forwards it to the relevant listing practitioner or responsible contact."
+            surface="plain"
+          />
+          <p className="mt-3 text-xs text-[color:var(--muted-foreground)]">
+            Portal notice: v-property is a listing and enquiry-forwarding
+            platform. It does not negotiate, represent either side, or handle
+            deposits, rent, or other transaction money.
+          </p>
+        </div>
+      </section>
+    );
+  }
 
   return (
-    <main className="space-y-6">
-      <section className="space-y-4">
-        <ListingGallery images={galleryImages} />
+    <main className="space-y-6 pb-24 lg:pb-0">
+      <Link href={backHref} className={uiButtonSecondaryClass}>
+        Back to results
+      </Link>
 
-        <section className={`space-y-4 ${uiSectionCardClass}`}>
-          <div className="flex flex-wrap gap-2">
-            <span className="rounded-full border border-[color:var(--accent)] bg-[color:var(--accent)] px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--accent-foreground)]">
-              {saleTypeLabel}
-            </span>
-            <span className="rounded-full border border-[color:var(--border)] bg-[color:var(--muted)] px-3 py-1 text-xs font-medium text-[color:var(--muted-foreground)]">
-              {categoryLabel}
-            </span>
-          </div>
-          <p className="text-3xl font-bold tracking-tight text-[color:var(--foreground)] sm:text-4xl">
-            {formatCurrency(listing.price)}
-          </p>
-          <h1 className="font-serif text-3xl font-semibold text-[color:var(--foreground)]">
-            {listing.title}
-          </h1>
-          <p className="text-sm font-medium text-[color:var(--muted-foreground)]">
-            {locationSummary}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {quickFacts.map((fact) => (
-              <span
-                key={fact.label}
-                className="rounded-full border border-[color:var(--border)] bg-[color:var(--muted)] px-3 py-1 text-xs font-medium text-[color:var(--muted-foreground)]"
-              >
-                {fact.label}: {fact.value}
+      <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+        <div className="space-y-6 xl:col-start-1">
+          <ListingGallery images={galleryImages} />
+
+          <section className={`space-y-4 ${uiSectionCardClass}`}>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted-foreground)]">
+              Property overview
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <span className="rounded-full border border-[color:var(--accent)] bg-[color:var(--accent)] px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--accent-foreground)]">
+                {saleTypeLabel}
               </span>
-            ))}
-          </div>
-        </section>
-      </section>
+              <span className="rounded-full border border-[color:var(--border)] bg-[color:var(--muted)] px-3 py-1 text-xs font-medium text-[color:var(--muted-foreground)]">
+                {categoryLabel}
+              </span>
+            </div>
+            <p className="text-3xl font-bold tracking-tight text-[color:var(--foreground)] sm:text-4xl">
+              {formatCurrency(listingData.price)}
+            </p>
+            <h1 className="font-serif text-3xl font-semibold text-[color:var(--foreground)]">
+              {listingData.title}
+            </h1>
+            <p className="text-sm font-medium text-[color:var(--muted-foreground)]">
+              {locationSummary}
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {quickFacts.map((fact) => (
+                <div
+                  key={fact.label}
+                  className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--muted)] px-4 py-3"
+                >
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--muted-foreground)]">
+                    {fact.label}
+                  </p>
+                  <p className="mt-1 text-sm font-medium text-[color:var(--foreground)]">
+                    {fact.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
 
-      <section className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-        <div className="space-y-4">
+        <aside className="xl:sticky xl:top-24 xl:col-start-2 xl:row-span-2">
+          {renderEnquiryPanel()}
+        </aside>
+
+        <div className="space-y-6 xl:col-start-1">
           <article className={`space-y-3 ${uiSectionCardClass}`}>
             <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
               Overview
             </h2>
             <p className="whitespace-pre-line text-sm leading-relaxed text-[color:var(--foreground)]">
-              {listing.description}
+              {listingData.description}
             </p>
           </article>
 
@@ -214,7 +338,7 @@ export default async function ListingDetailsPage({ params }: PageProps) {
               {detailFacts.map((fact) => (
                 <div
                   key={fact.label}
-                  className="rounded-xl border border-[color:var(--border)] bg-[color:var(--muted)] p-3"
+                  className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--muted)] p-3"
                 >
                   <dt className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
                     {fact.label}
@@ -235,7 +359,7 @@ export default async function ListingDetailsPage({ params }: PageProps) {
               {locationSummary}
             </p>
             <p className="text-sm text-[color:var(--muted-foreground)]">
-              Address: {listing.addressText}
+              Address: {listingData.addressText}
             </p>
             {mapHref ? (
               <a
@@ -253,112 +377,23 @@ export default async function ListingDetailsPage({ params }: PageProps) {
             )}
           </article>
         </div>
-
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <section className={`space-y-3 ${uiSectionCardClass}`}>
-            <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
-              Listing status
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-700">
-                Live on v-property
-              </span>
-              <span
-                className={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${freshnessPillClass}`}
-              >
-                {freshness.label}
-              </span>
-            </div>
-            <p className="text-sm text-[color:var(--foreground)]">
-              {freshness.helperText}
-            </p>
-            <p className="text-xs text-[color:var(--muted-foreground)]">
-              v-property lists and forwards enquiries only. It does not
-              negotiate, represent either side, or handle deposits, rent, or
-              other transaction money.
-            </p>
-            <p className="text-xs text-[color:var(--muted-foreground)]">
-              Last confirmed {formatListingIsoDate(freshness.lastConfirmedAt)}
-            </p>
-          </section>
-
-          <section className={`space-y-4 ${uiSectionCardClass}`}>
-            <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
-              Listing contact
-            </h2>
-            {listing.agent ? (
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-[color:var(--primary)]">
-                  {listing.agent.agencyName}
-                </p>
-                <p className="text-sm text-[color:var(--foreground)]">
-                  {listing.agent.name}
-                </p>
-                <p className="text-sm text-[color:var(--foreground)]">
-                  {listing.agent.phone}
-                </p>
-                <p className="text-sm text-[color:var(--foreground)]">
-                  {listing.agent.email}
-                </p>
-              </div>
-            ) : (
-              <p className="text-sm text-[color:var(--muted-foreground)]">
-                Listing contact details are not available for this listing yet.
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {listing.agent?.phone ? (
-                <a href={`tel:${safePhone}`} className={uiButtonPrimaryClass}>
-                  Call
-                </a>
-              ) : (
-                <span className="rounded-md border border-[color:var(--border)] px-3 py-2 text-xs text-[color:var(--muted-foreground)]">
-                  Call unavailable
-                </span>
-              )}
-              {listing.agent?.email ? (
-                <a
-                  href={`mailto:${listing.agent.email}`}
-                  className={uiButtonSecondaryClass}
-                >
-                  Email
-                </a>
-              ) : (
-                <span className="rounded-md border border-[color:var(--border)] px-3 py-2 text-xs text-[color:var(--muted-foreground)]">
-                  Email unavailable
-                </span>
-              )}
-              <a href="#enquire" className={uiButtonSecondaryClass}>
-                Send an enquiry
-              </a>
-            </div>
-            <p className="text-xs text-[color:var(--muted-foreground)]">
-              Enquiries submitted through v-property are forwarded to the
-              relevant listing practitioner or responsible contact for this
-              listing.
-            </p>
-            <p className="text-xs text-[color:var(--muted-foreground)]">
-              Listing reference: {listing.id.slice(0, 8).toUpperCase()}
-            </p>
-          </section>
-          <div id="enquire" className="space-y-2">
-            <p className="text-xs text-[color:var(--muted-foreground)]">
-              Portal notice: v-property is a listing and enquiry-forwarding
-              platform. It does not negotiate or conclude transactions on
-              behalf of users.
-            </p>
-            <LeadEnquiryForm
-              listingId={listing.id}
-              title="Send an enquiry"
-              intro="Use this form to send an enquiry about the listing. v-property forwards it to the relevant listing practitioner or responsible contact and does not negotiate or conclude transactions on behalf of users."
-            />
-          </div>
-        </aside>
       </section>
 
-      <Link href={backHref} className={uiButtonSecondaryClass}>
-        Back to results
-      </Link>
+      <section className="fixed inset-x-0 bottom-0 z-20 border-t border-[color:var(--border)] bg-[color:var(--card)]/95 px-4 py-3 backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-6xl gap-2">
+          <a href="#enquire" className={`${uiButtonPrimaryClass} flex-1`}>
+            Enquire
+          </a>
+          {listingData.agent?.phone ? (
+            <a
+              href={`tel:${safePhone}`}
+              className={`${uiButtonSecondaryClass} flex-1`}
+            >
+              Call
+            </a>
+          ) : null}
+        </div>
+      </section>
     </main>
   );
 }

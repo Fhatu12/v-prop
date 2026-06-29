@@ -98,8 +98,9 @@ export function ListingGallery({
                 key={`${image.src}-${index}`}
                 type="button"
                 aria-current={isActive ? "true" : undefined}
+                aria-label={`Show photo ${index + 1} of ${images.length}`}
                 onClick={() => setActiveIndex(index)}
-                className={`relative h-20 overflow-hidden rounded-md transition focus-visible:outline-none ${
+                className={`relative h-20 overflow-hidden rounded-md transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[color:var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--background)] ${
                   isActive
                     ? "ring-2 ring-[color:var(--ring)]"
                     : "border border-[color:var(--border)] opacity-90 hover:brightness-95"

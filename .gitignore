@@ -47,13 +47,6 @@ prisma/dev.db-journal
 *.tsbuildinfo
 next-env.d.ts
 docs/guide-images/
-docs/User\
-Guide\
-Template.odt
-docs/User\
-Guide\
-Template.odt
-docs/User Guide Template.odt
 docs/User Guide Template.odt
 __pycache__/
 scripts/__pycache__/

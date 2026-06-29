@@ -7,7 +7,7 @@ type SiteFooterProps = {
 export function SiteFooter({ year }: SiteFooterProps) {
   return (
     <footer className="mt-10 border-t border-[color:var(--border)] bg-[color:var(--card)]">
-      <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-8 text-sm md:grid-cols-[minmax(0,1.5fr)_auto_auto] md:items-start sm:px-6">
+      <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-8 text-sm md:grid-cols-[minmax(0,1.35fr)_auto_auto] md:items-start sm:px-6">
         <div className="space-y-2">
           <p className="font-serif text-lg font-semibold text-[color:var(--brand)]">
             v-property
@@ -29,8 +29,11 @@ export function SiteFooter({ year }: SiteFooterProps) {
           <p className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
             Information
           </p>
-          <div className="flex flex-col gap-2">
-            <Link href="/contact" className="font-medium text-[color:var(--brand)]">
+          <div className="flex flex-col gap-1.5">
+            <Link
+              href="/contact"
+              className="font-medium text-[color:var(--brand)]"
+            >
               Contact
             </Link>
             <Link
@@ -39,13 +42,22 @@ export function SiteFooter({ year }: SiteFooterProps) {
             >
               How It Works
             </Link>
-            <Link href="/privacy" className="font-medium text-[color:var(--brand)]">
+            <Link
+              href="/privacy"
+              className="font-medium text-[color:var(--brand)]"
+            >
               Privacy Notice
             </Link>
-            <Link href="/terms" className="font-medium text-[color:var(--brand)]">
+            <Link
+              href="/terms"
+              className="font-medium text-[color:var(--brand)]"
+            >
               Terms of Use
             </Link>
-            <Link href="/legal" className="font-medium text-[color:var(--brand)]">
+            <Link
+              href="/legal"
+              className="font-medium text-[color:var(--brand)]"
+            >
               Website Disclosures / Legal Information
             </Link>
           </div>
@@ -54,11 +66,17 @@ export function SiteFooter({ year }: SiteFooterProps) {
           <p className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
             Contact
           </p>
-          <div className="flex flex-col gap-2 text-[color:var(--foreground)]">
-            <a href="mailto:info@sikhwarigroup.com" className="font-medium text-[color:var(--brand)]">
+          <div className="flex flex-col gap-1.5 text-[color:var(--foreground)]">
+            <a
+              href="mailto:info@sikhwarigroup.com"
+              className="font-medium text-[color:var(--brand)]"
+            >
               info@sikhwarigroup.com
             </a>
-            <a href="tel:+27829974112" className="font-medium text-[color:var(--brand)]">
+            <a
+              href="tel:+27829974112"
+              className="font-medium text-[color:var(--brand)]"
+            >
               +27829974112
             </a>
           </div>
