@@ -13,8 +13,13 @@
     "verify:admin-leads": "tsx scripts/verify-admin-leads.ts",
     "verify:lead-enquiry-form": "tsx scripts/verify-lead-enquiry-form.ts",
     "sellers-guide:pdf": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-python.ps1 scripts/exportSellersGuidePdf.py",
+    "db:postgres:up": "docker compose -f compose.postgres.yml --env-file .env.postgres.local up -d",
+    "db:postgres:down": "docker compose -f compose.postgres.yml --env-file .env.postgres.local down",
+    "db:postgres:reset": "docker compose -f compose.postgres.yml --env-file .env.postgres.local down -v && docker compose -f compose.postgres.yml --env-file .env.postgres.local up -d",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev --name init",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:validate": "prisma validate",
     "prisma:seed": "prisma db seed"
   },
   "dependencies": {
@@ -38,8 +43,5 @@
     "tailwindcss": "^4",
     "tsx": "^4.21.0",
     "typescript": "^5"
-  },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
   }
 }

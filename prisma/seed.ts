@@ -735,6 +735,7 @@ async function main() {
         email: agent.email,
         agencyName: agent.agencyName,
         avatarUrl: getDicebearAvatarUrl(agent.key),
+        ppraVerifiedAt: now,
       },
       select: {
         id: true,
@@ -848,8 +849,8 @@ async function main() {
 
     await prisma.$executeRaw`
       UPDATE "Listing"
-      SET "createdAt" = ${timing.createdAt.toISOString()},
-          "updatedAt" = ${timing.updatedAt.toISOString()}
+      SET "createdAt" = ${timing.createdAt},
+          "updatedAt" = ${timing.updatedAt}
       WHERE "id" = ${listing.id}
     `;
   }
