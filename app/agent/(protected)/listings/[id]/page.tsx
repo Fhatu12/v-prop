@@ -20,9 +20,7 @@ import {
 import { getImageUrls } from "@/lib/format";
 import { mapListingToAgentFormValues } from "@/lib/agent-listings";
 import {
-  getLocalMunicipalityOptions,
-  getSubAreaOptions,
-  getVhembeTownDirectory,
+  getVhembeLocationSelectorData,
 } from "@/lib/listings";
 import { prisma } from "@/lib/prisma";
 import { isAgentSubscriptionActive } from "@/lib/subscription";
@@ -134,50 +132,11 @@ export default async function AgentEditListingPage({
 
   const csrfToken = await ensureAgentCsrfCookie();
   const formValues = mapListingToAgentFormValues(listing);
-  const [localMunicipalityOptions, townEntries] = await Promise.all([
-    getLocalMunicipalityOptions().catch(() => []),
-    getVhembeTownDirectory().catch(() => []),
-  ]);
-  const townOptionsByMunicipality = townEntries.reduce<
-    Record<string, string[]>
-  >((accumulator, entry) => {
-    if (!entry.localMunicipality) {
-      return accumulator;
-    }
-
-    if (!accumulator[entry.localMunicipality]) {
-      accumulator[entry.localMunicipality] = [];
-    }
-
-    if (!accumulator[entry.localMunicipality].includes(entry.town)) {
-      accumulator[entry.localMunicipality].push(entry.town);
-    }
-
-    return accumulator;
-  }, {});
-  Object.keys(townOptionsByMunicipality).forEach((municipality) => {
-    townOptionsByMunicipality[municipality].sort((left, right) =>
-      left.localeCompare(right),
-    );
-  });
-  const subAreaOptionsEntries = await Promise.all(
-    townEntries
-      .filter((entry) => Boolean(entry.localMunicipality))
-      .map(async (entry) => {
-        const localMunicipality = entry.localMunicipality as string;
-        const subAreaOptions = await getSubAreaOptions(
-          localMunicipality,
-          entry.town,
-        );
-        return {
-          key: `${localMunicipality}|${entry.town}`,
-          options: subAreaOptions,
-        };
-      }),
-  );
-  const subAreaOptionsByLocation = Object.fromEntries(
-    subAreaOptionsEntries.map((entry) => [entry.key, entry.options]),
-  );
+  const selectorData = await getVhembeLocationSelectorData().catch(() => ({
+    localMunicipalityOptions: [],
+    townOptionsByMunicipality: {},
+    subAreaOptionsByLocation: {},
+  }));
   const isDraft = listing.status === "DRAFT";
   const submissionErrorCode = getSingleSearchParam(resolvedSearchParams.error);
   const submissionError =
@@ -232,9 +191,9 @@ export default async function AgentEditListingPage({
             csrfToken={csrfToken}
             values={formValues}
             action={updateAgentListingAction}
-            localMunicipalityOptions={localMunicipalityOptions}
-            townOptionsByMunicipality={townOptionsByMunicipality}
-            subAreaOptionsByLocation={subAreaOptionsByLocation}
+            localMunicipalityOptions={selectorData.localMunicipalityOptions}
+            townOptionsByMunicipality={selectorData.townOptionsByMunicipality}
+            subAreaOptionsByLocation={selectorData.subAreaOptionsByLocation}
             initialImages={listing.listingImages}
           />
 

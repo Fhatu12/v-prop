@@ -1,12 +1,19 @@
 import {
   ListingCategory,
   ListingStatus,
+  LocationScope,
+  LocationType,
   SaleType,
   type Listing,
   type Location,
 } from "@prisma/client";
 import { getImageUrls } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import {
+  getMunicipalityCode,
+  toSlug,
+  vhembeDistrict,
+} from "@/lib/vhembe-locations";
 
 type FieldErrors = Record<string, string>;
 
@@ -575,6 +582,7 @@ export function parseAgentListingDraftForm(formData: FormData): {
 async function getOrCreateLocationId(
   input: AgentListingInput,
 ): Promise<string> {
+  const canonicalName = input.subArea || input.area;
   const existingLocation = await prisma.location.findFirst({
     where: {
       province: input.province,
@@ -583,6 +591,16 @@ async function getOrCreateLocationId(
       town: input.town,
       area: input.area,
       subArea: input.subArea || null,
+      locationType: input.subArea ? LocationType.SUB_AREA : LocationType.LOCALITY,
+      locationScope: LocationScope.PRODUCT_DEFINED,
+      canonicalName,
+      canonicalSlug: toSlug(canonicalName),
+      municipalityCode: getMunicipalityCode(input.localMunicipality),
+      districtCode: vhembeDistrict.districtCode,
+      sourceLabel: "Practitioner listing form",
+      isCanonical: true,
+      isSelectable: true,
+      isBrowseLanding: true,
     },
     select: {
       id: true,

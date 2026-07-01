@@ -1,7 +1,7 @@
 "use client";
 
 import { ListingCategory, ListingStatus, SaleType } from "@prisma/client";
-import { useActionState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import {
   uiButtonPrimaryClass,
   uiCardClass,
@@ -25,6 +25,18 @@ type AdminListingFormProps = {
   csrfToken: string;
   values: AdminListingFormValues;
   action: ListingFormAction;
+  localMunicipalityOptions: Array<{
+    localMunicipality: string;
+    count: number;
+  }>;
+  townOptionsByMunicipality: Record<string, string[]>;
+  subAreaOptionsByLocation: Record<
+    string,
+    Array<{
+      subArea: string;
+      count: number;
+    }>
+  >;
 };
 
 function getFieldError(
@@ -49,17 +61,78 @@ function ErrorText({
   return <p className={`text-xs ${uiErrorTextClass}`}>{error}</p>;
 }
 
+function getLocationKey(localMunicipality: string, town: string): string {
+  return `${localMunicipality}|${town}`;
+}
+
 export function AdminListingForm({
   mode,
   listingId,
   csrfToken,
   values,
   action,
+  localMunicipalityOptions,
+  townOptionsByMunicipality,
+  subAreaOptionsByLocation,
 }: AdminListingFormProps) {
   const [state, formAction, isPending] = useActionState(
     action,
     initialAdminListingActionState,
   );
+  const [localMunicipalityValue, setLocalMunicipalityValue] = useState(
+    values.localMunicipality,
+  );
+  const [townValue, setTownValue] = useState(values.town);
+  const [subAreaValue, setSubAreaValue] = useState(values.subArea);
+  const allTownOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          Object.values(townOptionsByMunicipality).flatMap((towns) => towns),
+        ),
+      ).sort((left, right) => left.localeCompare(right)),
+    [townOptionsByMunicipality],
+  );
+  const availableTownOptions = useMemo(() => {
+    const scopedOptions = !localMunicipalityValue
+      ? allTownOptions
+      : (townOptionsByMunicipality[localMunicipalityValue] ?? []);
+
+    if (townValue && !scopedOptions.includes(townValue)) {
+      return [...scopedOptions, townValue].sort((left, right) =>
+        left.localeCompare(right),
+      );
+    }
+
+    return scopedOptions;
+  }, [
+    allTownOptions,
+    localMunicipalityValue,
+    townOptionsByMunicipality,
+    townValue,
+  ]);
+  const availableSubAreaOptions = useMemo(() => {
+    const scopedOptions =
+      localMunicipalityValue && townValue
+        ? (subAreaOptionsByLocation[
+            getLocationKey(localMunicipalityValue, townValue)
+          ] ?? [])
+        : [];
+
+    if (
+      subAreaValue &&
+      !scopedOptions.some((option) => option.subArea === subAreaValue)
+    ) {
+      return [...scopedOptions, { subArea: subAreaValue, count: 0 }];
+    }
+
+    return scopedOptions;
+  }, [
+    localMunicipalityValue,
+    subAreaOptionsByLocation,
+    subAreaValue,
+    townValue,
+  ]);
 
   return (
     <form action={formAction} className={`space-y-6 p-5 ${uiCardClass}`}>
@@ -314,18 +387,56 @@ export function AdminListingForm({
           <ErrorText fieldErrors={state.fieldErrors} field="district" />
         </label>
         <label className="space-y-1 text-sm">
-          <span className="font-medium">Town</span>
-          <input
-            name="town"
-            defaultValue={values.town}
-            maxLength={80}
+          <span className="font-medium">Local municipality</span>
+          <select
+            name="localMunicipality"
+            value={localMunicipalityValue}
+            onChange={(event) => {
+              setLocalMunicipalityValue(event.target.value);
+              setTownValue("");
+              setSubAreaValue("");
+            }}
             required
             className={uiInputClass}
+          >
+            <option value="">Select municipality</option>
+            {localMunicipalityOptions.map((option) => (
+              <option
+                key={option.localMunicipality}
+                value={option.localMunicipality}
+              >
+                {option.localMunicipality} ({option.count})
+              </option>
+            ))}
+          </select>
+          <ErrorText
+            fieldErrors={state.fieldErrors}
+            field="localMunicipality"
           />
+        </label>
+        <label className="space-y-1 text-sm">
+          <span className="font-medium">Market node / locality</span>
+          <select
+            name="town"
+            value={townValue}
+            onChange={(event) => {
+              setTownValue(event.target.value);
+              setSubAreaValue("");
+            }}
+            required
+            className={uiInputClass}
+          >
+            <option value="">Select locality</option>
+            {availableTownOptions.map((townOption) => (
+              <option key={townOption} value={townOption}>
+                {townOption}
+              </option>
+            ))}
+          </select>
           <ErrorText fieldErrors={state.fieldErrors} field="town" />
         </label>
         <label className="space-y-1 text-sm">
-          <span className="font-medium">Area</span>
+          <span className="font-medium">Area / suburb / village</span>
           <input
             name="area"
             defaultValue={values.area}
@@ -335,6 +446,27 @@ export function AdminListingForm({
           />
           <ErrorText fieldErrors={state.fieldErrors} field="area" />
         </label>
+        {availableSubAreaOptions.length > 0 ? (
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Sub-area (optional)</span>
+            <select
+              name="subArea"
+              value={subAreaValue}
+              onChange={(event) => setSubAreaValue(event.target.value)}
+              className={uiInputClass}
+            >
+              <option value="">Select sub-area</option>
+              {availableSubAreaOptions.map((option) => (
+                <option key={option.subArea} value={option.subArea}>
+                  {option.subArea} ({option.count})
+                </option>
+              ))}
+            </select>
+            <ErrorText fieldErrors={state.fieldErrors} field="subArea" />
+          </label>
+        ) : (
+          <input type="hidden" name="subArea" value={subAreaValue} />
+        )}
       </section>
 
       <section className="grid gap-3 md:grid-cols-2">

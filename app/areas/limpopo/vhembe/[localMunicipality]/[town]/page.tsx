@@ -27,6 +27,10 @@ type PageProps = {
 };
 
 function formatLocalMunicipalityLabel(localMunicipality: string): string {
+  if (localMunicipality.includes(" ")) {
+    return localMunicipality;
+  }
+
   return localMunicipality
     .split("-")
     .filter(Boolean)

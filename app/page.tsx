@@ -61,6 +61,12 @@ const fallbackMunicipalities: MunicipalityDirectoryItem[] = [
     listingCount: 0,
     townCount: 0,
   },
+  {
+    localMunicipality: "Musina",
+    localMunicipalitySlug: toSlug("Musina"),
+    listingCount: 0,
+    townCount: 0,
+  },
 ];
 
 export default async function HomePage() {
@@ -119,7 +125,7 @@ export default async function HomePage() {
     // If the database is not ready yet, keep rendering with fallback content.
   }
 
-  const curatedMunicipalities = municipalities.slice(0, 3);
+  const curatedMunicipalities = municipalities.slice(0, 4);
   const curatedTowns = towns.slice(0, 6);
 
   return (

@@ -1,6 +1,8 @@
 import {
   ListingCategory,
   ListingStatus,
+  LocationScope,
+  LocationType,
   PrismaClient,
   SaleType,
 } from "@prisma/client";
@@ -9,6 +11,12 @@ import {
   getListingFreshnessState,
   listingFreshnessWindowDays,
 } from "../lib/listing-freshness";
+import {
+  getMunicipalityCode,
+  phaseOneVhembeLocations,
+  toSlug,
+  vhembeDistrict,
+} from "../lib/vhembe-locations";
 
 const prisma = new PrismaClient();
 
@@ -28,6 +36,22 @@ type SeedLocationInput = {
   area: string;
   baseLat: number;
   baseLng: number;
+};
+
+type LocationMetadata = {
+  locationType: LocationType;
+  locationScope: LocationScope;
+  canonicalName: string;
+  canonicalSlug: string;
+  municipalityCode: string | null;
+  districtCode: string;
+  sourceLabel: string | null;
+  deferredReason: string | null;
+  legacySlugs: string[];
+  isCanonical: boolean;
+  isSelectable: boolean;
+  isBrowseLanding: boolean;
+  aliases: Array<{ name: string; kind: string }>;
 };
 
 type SyntheticAgentInput = {
@@ -66,7 +90,7 @@ const seedLocations: SeedLocationInput[] = [
     key: "Thohoyandou|Sibasa",
     province: "Limpopo",
     district: "Vhembe",
-    localMunicipality: "thulamela",
+    localMunicipality: "Thulamela",
     town: "Thohoyandou",
     area: "Sibasa",
     baseLat: -22.949,
@@ -76,7 +100,7 @@ const seedLocations: SeedLocationInput[] = [
     key: "Thohoyandou|Maniini",
     province: "Limpopo",
     district: "Vhembe",
-    localMunicipality: "thulamela",
+    localMunicipality: "Thulamela",
     town: "Thohoyandou",
     area: "Maniini",
     baseLat: -22.965,
@@ -86,7 +110,7 @@ const seedLocations: SeedLocationInput[] = [
     key: "Louis Trichardt (Makhado)|Newtown",
     province: "Limpopo",
     district: "Vhembe",
-    localMunicipality: "makhado",
+    localMunicipality: "Makhado",
     town: "Louis Trichardt (Makhado)",
     area: "Newtown",
     baseLat: -23.055,
@@ -96,7 +120,7 @@ const seedLocations: SeedLocationInput[] = [
     key: "Louis Trichardt (Makhado)|Songozwi",
     province: "Limpopo",
     district: "Vhembe",
-    localMunicipality: "makhado",
+    localMunicipality: "Makhado",
     town: "Louis Trichardt (Makhado)",
     area: "Songozwi",
     baseLat: -23.046,
@@ -106,7 +130,7 @@ const seedLocations: SeedLocationInput[] = [
     key: "Musina|Nancefield",
     province: "Limpopo",
     district: "Vhembe",
-    localMunicipality: "musina",
+    localMunicipality: "Musina",
     town: "Musina",
     area: "Nancefield",
     baseLat: -22.347,
@@ -116,7 +140,7 @@ const seedLocations: SeedLocationInput[] = [
     key: "Malamulele|Section E",
     province: "Limpopo",
     district: "Vhembe",
-    localMunicipality: "collins-chabane",
+    localMunicipality: "Collins Chabane",
     town: "Malamulele",
     area: "Section E",
     baseLat: -23.012,
@@ -126,7 +150,7 @@ const seedLocations: SeedLocationInput[] = [
     key: "Dzanani|Dzanani",
     province: "Limpopo",
     district: "Vhembe",
-    localMunicipality: "makhado",
+    localMunicipality: "Makhado",
     town: "Dzanani",
     area: "Dzanani",
     baseLat: -22.953,
@@ -136,7 +160,7 @@ const seedLocations: SeedLocationInput[] = [
     key: "Vuwani|Vuwani",
     province: "Limpopo",
     district: "Vhembe",
-    localMunicipality: "makhado",
+    localMunicipality: "Collins Chabane",
     town: "Vuwani",
     area: "Vuwani",
     baseLat: -23.11,
@@ -146,7 +170,7 @@ const seedLocations: SeedLocationInput[] = [
     key: "Tshakhuma|Tshakhuma",
     province: "Limpopo",
     district: "Vhembe",
-    localMunicipality: "makhado",
+    localMunicipality: "Makhado",
     town: "Tshakhuma",
     area: "Tshakhuma",
     baseLat: -23.021,
@@ -156,7 +180,7 @@ const seedLocations: SeedLocationInput[] = [
     key: "Mukula|Mukula",
     province: "Limpopo",
     district: "Vhembe",
-    localMunicipality: "thulamela",
+    localMunicipality: "Thulamela",
     town: "Mukula",
     area: "Mukula",
     baseLat: -22.912,
@@ -166,7 +190,7 @@ const seedLocations: SeedLocationInput[] = [
     key: "Tshipise|Tshipise",
     province: "Limpopo",
     district: "Vhembe",
-    localMunicipality: "musina",
+    localMunicipality: "Musina",
     town: "Tshipise",
     area: "Tshipise",
     baseLat: -22.529,
@@ -176,7 +200,7 @@ const seedLocations: SeedLocationInput[] = [
     key: "Mavambe|Mavambe",
     province: "Limpopo",
     district: "Vhembe",
-    localMunicipality: "collins-chabane",
+    localMunicipality: "Collins Chabane",
     town: "Mavambe",
     area: "Mavambe",
     baseLat: -22.88,
@@ -630,10 +654,189 @@ function buildDescription(
   ].join(" ");
 }
 
+function defaultLocationType(location: {
+  town: string;
+  area: string;
+  subArea?: string | null;
+}): LocationType {
+  if (location.subArea) {
+    return LocationType.SUB_AREA;
+  }
+
+  if (location.town === "Louis Trichardt (Makhado)") {
+    return LocationType.FORMAL_TOWN;
+  }
+
+  if (["Dzanani", "Musina"].includes(location.town)) {
+    return LocationType.FORMAL_TOWN;
+  }
+
+  if (location.town === "Tshipise") {
+    return LocationType.TOURISM_NODE;
+  }
+
+  if (["Malamulele", "Vuwani", "Tshakhuma"].includes(location.town)) {
+    return LocationType.MARKET_NODE;
+  }
+
+  if (["Nancefield", "Section E"].includes(location.area)) {
+    return LocationType.TOWNSHIP;
+  }
+
+  if (["Mukula", "Mavambe"].includes(location.town)) {
+    return LocationType.VILLAGE;
+  }
+
+  if (["Newtown", "Songozwi", "Maniini", "Sibasa"].includes(location.area)) {
+    return LocationType.SUBURB;
+  }
+
+  return LocationType.LOCALITY;
+}
+
+function getLocationMetadata(location: {
+  localMunicipality: string;
+  town: string;
+  area: string;
+  subArea?: string | null;
+}): LocationMetadata {
+  const phaseOneLocation = phaseOneVhembeLocations.find(
+    (entry) =>
+      entry.municipality === location.localMunicipality &&
+      entry.town === location.town &&
+      entry.area === location.area &&
+      !location.subArea,
+  );
+  const canonicalName =
+    location.subArea || phaseOneLocation?.area || location.area || location.town;
+  const isMakondeDeferred = location.subArea === "Makonde";
+
+  return {
+    locationType:
+      phaseOneLocation?.type ?? defaultLocationType(location),
+    locationScope:
+      phaseOneLocation?.scope ?? LocationScope.PRODUCT_DEFINED,
+    canonicalName,
+    canonicalSlug: toSlug(canonicalName),
+    municipalityCode: getMunicipalityCode(location.localMunicipality),
+    districtCode: vhembeDistrict.districtCode,
+    sourceLabel:
+      phaseOneLocation?.sourceLabel ??
+      (location.town === "Vuwani"
+        ? "Collins Chabane Municipality IDP 2025/26"
+        : "Synthetic seed location"),
+    deferredReason:
+      phaseOneLocation?.deferredReason ??
+      (isMakondeDeferred
+        ? "Makonde relocation remains deferred pending stronger source validation."
+        : null),
+    legacySlugs: phaseOneLocation?.legacySlugs ?? [],
+    isCanonical: true,
+    isSelectable: true,
+    isBrowseLanding: phaseOneLocation?.isBrowseLanding ?? true,
+    aliases: phaseOneLocation?.aliases ?? [],
+  };
+}
+
+async function seedLocationAliases(
+  locationId: string,
+  aliases: Array<{ name: string; kind: string }>,
+): Promise<void> {
+  for (const alias of aliases) {
+    await prisma.locationAlias.upsert({
+      where: {
+        locationId_slug_kind: {
+          locationId,
+          slug: toSlug(alias.name),
+          kind: alias.kind,
+        },
+      },
+      update: {
+        name: alias.name,
+      },
+      create: {
+        locationId,
+        name: alias.name,
+        slug: toSlug(alias.name),
+        kind: alias.kind,
+      },
+    });
+  }
+}
+
+async function seedCanonicalLocations(): Promise<void> {
+  for (const location of phaseOneVhembeLocations) {
+    const metadata = getLocationMetadata({
+      localMunicipality: location.municipality,
+      town: location.town,
+      area: location.area,
+      subArea: location.subArea,
+    });
+    const data = {
+      province: vhembeDistrict.province,
+      district: vhembeDistrict.district,
+      localMunicipality: location.municipality,
+      town: location.town,
+      area: location.area,
+      subArea: location.subArea ?? null,
+      locationType: metadata.locationType,
+      locationScope: metadata.locationScope,
+      canonicalName: metadata.canonicalName,
+      canonicalSlug: metadata.canonicalSlug,
+      municipalityCode: metadata.municipalityCode,
+      districtCode: metadata.districtCode,
+      sourceLabel: metadata.sourceLabel,
+      deferredReason: metadata.deferredReason,
+      legacySlugs: metadata.legacySlugs,
+      isCanonical: metadata.isCanonical,
+      isSelectable: metadata.isSelectable,
+      isBrowseLanding: metadata.isBrowseLanding,
+    };
+
+    const existingLocation = await prisma.location.findFirst({
+      where: {
+        province: data.province,
+        district: data.district,
+        localMunicipality: data.localMunicipality,
+        town: data.town,
+        area: data.area,
+        subArea: data.subArea,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    const locationId = existingLocation
+      ? (
+          await prisma.location.update({
+            where: {
+              id: existingLocation.id,
+            },
+            data,
+            select: {
+              id: true,
+            },
+          })
+        ).id
+      : (
+          await prisma.location.create({
+            data,
+            select: {
+              id: true,
+            },
+          })
+        ).id;
+
+    await seedLocationAliases(locationId, metadata.aliases);
+  }
+}
+
 async function seedBaseLocations(): Promise<Map<string, string>> {
   const locationIdByKey = new Map<string, string>();
 
   for (const location of seedLocations) {
+    const metadata = getLocationMetadata(location);
     const existingLocation = await prisma.location.findFirst({
       where: {
         province: location.province,
@@ -649,6 +852,26 @@ async function seedBaseLocations(): Promise<Map<string, string>> {
     });
 
     if (existingLocation) {
+      await prisma.location.update({
+        where: {
+          id: existingLocation.id,
+        },
+        data: {
+          locationType: metadata.locationType,
+          locationScope: metadata.locationScope,
+          canonicalName: metadata.canonicalName,
+          canonicalSlug: metadata.canonicalSlug,
+          municipalityCode: metadata.municipalityCode,
+          districtCode: metadata.districtCode,
+          sourceLabel: metadata.sourceLabel,
+          deferredReason: metadata.deferredReason,
+          legacySlugs: metadata.legacySlugs,
+          isCanonical: metadata.isCanonical,
+          isSelectable: metadata.isSelectable,
+          isBrowseLanding: metadata.isBrowseLanding,
+        },
+      });
+      await seedLocationAliases(existingLocation.id, metadata.aliases);
       locationIdByKey.set(location.key, existingLocation.id);
       continue;
     }
@@ -661,11 +884,24 @@ async function seedBaseLocations(): Promise<Map<string, string>> {
         town: location.town,
         area: location.area,
         subArea: null,
+        locationType: metadata.locationType,
+        locationScope: metadata.locationScope,
+        canonicalName: metadata.canonicalName,
+        canonicalSlug: metadata.canonicalSlug,
+        municipalityCode: metadata.municipalityCode,
+        districtCode: metadata.districtCode,
+        sourceLabel: metadata.sourceLabel,
+        deferredReason: metadata.deferredReason,
+        legacySlugs: metadata.legacySlugs,
+        isCanonical: metadata.isCanonical,
+        isSelectable: metadata.isSelectable,
+        isBrowseLanding: metadata.isBrowseLanding,
       },
       select: {
         id: true,
       },
     });
+    await seedLocationAliases(createdLocation.id, metadata.aliases);
     locationIdByKey.set(location.key, createdLocation.id);
   }
 
@@ -675,7 +911,14 @@ async function seedBaseLocations(): Promise<Map<string, string>> {
 async function getOrCreateSubAreaLocationId(
   location: SeedLocationInput,
   subArea: string,
+  parentId: string,
 ): Promise<string> {
+  const metadata = getLocationMetadata({
+    localMunicipality: location.localMunicipality,
+    town: location.town,
+    area: location.area,
+    subArea,
+  });
   const existingLocation = await prisma.location.findFirst({
     where: {
       province: location.province,
@@ -691,6 +934,27 @@ async function getOrCreateSubAreaLocationId(
   });
 
   if (existingLocation) {
+    await prisma.location.update({
+      where: {
+        id: existingLocation.id,
+      },
+      data: {
+        locationType: metadata.locationType,
+        locationScope: metadata.locationScope,
+        canonicalName: metadata.canonicalName,
+        canonicalSlug: metadata.canonicalSlug,
+        municipalityCode: metadata.municipalityCode,
+        districtCode: metadata.districtCode,
+        sourceLabel: metadata.sourceLabel,
+        deferredReason: metadata.deferredReason,
+        legacySlugs: metadata.legacySlugs,
+          isCanonical: metadata.isCanonical,
+          isSelectable: metadata.isSelectable,
+          isBrowseLanding: metadata.isBrowseLanding,
+          parentId,
+        },
+      });
+    await seedLocationAliases(existingLocation.id, metadata.aliases);
     return existingLocation.id;
   }
 
@@ -702,11 +966,25 @@ async function getOrCreateSubAreaLocationId(
       town: location.town,
       area: location.area,
       subArea,
+      locationType: metadata.locationType,
+      locationScope: metadata.locationScope,
+      canonicalName: metadata.canonicalName,
+      canonicalSlug: metadata.canonicalSlug,
+      municipalityCode: metadata.municipalityCode,
+      districtCode: metadata.districtCode,
+      sourceLabel: metadata.sourceLabel,
+      deferredReason: metadata.deferredReason,
+      legacySlugs: metadata.legacySlugs,
+      isCanonical: metadata.isCanonical,
+      isSelectable: metadata.isSelectable,
+      isBrowseLanding: metadata.isBrowseLanding,
+      parentId,
     },
     select: {
       id: true,
     },
   });
+  await seedLocationAliases(createdLocation.id, metadata.aliases);
 
   return createdLocation.id;
 }
@@ -722,8 +1000,10 @@ async function main() {
   await prisma.listing.deleteMany();
   await prisma.development.deleteMany();
   await prisma.agent.deleteMany();
+  await prisma.locationAlias.deleteMany();
   await prisma.location.deleteMany();
 
+  await seedCanonicalLocations();
   const baseLocationIds = await seedBaseLocations();
 
   const createdAgents = new Map<string, { id: string; email: string }>();
@@ -794,9 +1074,10 @@ async function main() {
     const location = seedLocations[index % seedLocations.length];
     const subAreas = subAreasByLocationKey[location.key] ?? [];
     const subArea = subAreas.length > 0 ? subAreas[index % subAreas.length] : null;
+    const baseLocationId = baseLocationIds.get(location.key) as string;
     const locationId = subArea
-      ? await getOrCreateSubAreaLocationId(location, subArea)
-      : (baseLocationIds.get(location.key) as string);
+      ? await getOrCreateSubAreaLocationId(location, subArea, baseLocationId)
+      : baseLocationId;
     const timing = getTiming(index, status);
     const agent = createdAgents.get(syntheticAgents[index % syntheticAgents.length].key);
 

@@ -1,6 +1,17 @@
 import type { ListingCategory, Prisma, SaleType } from "@prisma/client";
 import { ListingStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import {
+  getLocationSearchTerms,
+  legacyTownRouteAliases,
+  normalizeMunicipalityName,
+  phaseOneVhembeLocations,
+  toSlug,
+  vhembeDistrict,
+  vhembeMunicipalities,
+} from "@/lib/vhembe-locations";
+
+export { toSlug } from "@/lib/vhembe-locations";
 
 export type RouteSearchParams = Record<string, string | string[] | undefined>;
 
@@ -210,9 +221,11 @@ function buildWhereClause(
 
   if (queryOptions.locationContext?.localMunicipality) {
     locationFilter.localMunicipality =
-      queryOptions.locationContext.localMunicipality;
+      normalizeMunicipalityName(queryOptions.locationContext.localMunicipality);
   } else if (filters.localMunicipality) {
-    locationFilter.localMunicipality = filters.localMunicipality;
+    locationFilter.localMunicipality = normalizeMunicipalityName(
+      filters.localMunicipality,
+    );
   }
 
   if (queryOptions.locationContext?.town) {
@@ -262,22 +275,68 @@ function buildWhereClause(
   }
 
   if (filters.q) {
+    const locationSearchTerms = getLocationSearchTerms(filters.q);
     whereClause.OR = [
-      {
-        title: {
-          contains: filters.q,
+      ...locationSearchTerms.flatMap<Prisma.ListingWhereInput>((term) => [
+        {
+          title: {
+            contains: term,
+            mode: "insensitive",
+          },
         },
-      },
-      {
-        description: {
-          contains: filters.q,
+        {
+          description: {
+            contains: term,
+            mode: "insensitive",
+          },
         },
-      },
-      {
-        addressText: {
-          contains: filters.q,
+        {
+          addressText: {
+            contains: term,
+            mode: "insensitive",
+          },
         },
-      },
+        {
+          location: {
+            is: {
+              localMunicipality: {
+                contains: term,
+                mode: "insensitive",
+              },
+            },
+          },
+        },
+        {
+          location: {
+            is: {
+              town: {
+                contains: term,
+                mode: "insensitive",
+              },
+            },
+          },
+        },
+        {
+          location: {
+            is: {
+              area: {
+                contains: term,
+                mode: "insensitive",
+              },
+            },
+          },
+        },
+        {
+          location: {
+            is: {
+              subArea: {
+                contains: term,
+                mode: "insensitive",
+              },
+            },
+          },
+        },
+      ]),
     ];
   }
 
@@ -361,13 +420,6 @@ export function buildPageHref(
   return queryString ? `${pathname}?${queryString}` : pathname;
 }
 
-export function toSlug(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
-
 export type TownRouteMapEntry = {
   province: string;
   district: string;
@@ -406,6 +458,12 @@ export type VhembeSubAreaDirectoryEntry = {
   totalCount: number;
 };
 
+export type VhembeLocationSelectorData = {
+  localMunicipalityOptions: LocalMunicipalityOption[];
+  townOptionsByMunicipality: Record<string, string[]>;
+  subAreaOptionsByLocation: Record<string, SubAreaOption[]>;
+};
+
 export type LocalMunicipalityOption = {
   localMunicipality: string;
   count: number;
@@ -431,9 +489,11 @@ export async function getTownOptions(): Promise<string[]> {
 
   const locations = await prisma.location.findMany({
     where: {
-      listings: {
-        some: buildPublicLiveListingWhere(),
-      },
+      province: vhembeDistrict.province,
+      district: vhembeDistrict.district,
+      isSelectable: true,
+      isBrowseLanding: true,
+      subArea: null,
     },
     select: {
       town: true,
@@ -444,7 +504,12 @@ export async function getTownOptions(): Promise<string[]> {
     },
   });
 
-  const towns = locations.map((location) => location.town);
+  const towns =
+    locations.length > 0
+      ? locations.map((location) => location.town)
+      : phaseOneVhembeLocations
+          .filter((location) => location.isBrowseLanding !== false)
+          .map((location) => location.town);
   cachedTownOptions = towns;
   townOptionsCacheExpiresAt = now + townOptionsCacheTtlMs;
 
@@ -483,9 +548,11 @@ export async function getTownRouteMap(): Promise<
 > {
   const locations = await prisma.location.findMany({
     where: {
-      listings: {
-        some: buildPublicLiveListingWhere(),
-      },
+      province: vhembeDistrict.province,
+      district: vhembeDistrict.district,
+      isSelectable: true,
+      isBrowseLanding: true,
+      subArea: null,
     },
     select: {
       province: true,
@@ -497,15 +564,30 @@ export async function getTownRouteMap(): Promise<
     orderBy: [{ town: "asc" }],
   });
 
-  return locations.reduce<Record<string, TownRouteMapEntry>>(
+  const routeLocations =
+    locations.length > 0
+      ? locations
+      : phaseOneVhembeLocations
+          .filter((location) => location.isBrowseLanding !== false)
+          .map((location) => ({
+            province: vhembeDistrict.province,
+            district: vhembeDistrict.district,
+            localMunicipality: location.municipality,
+            town: location.town,
+          }));
+
+  return routeLocations.reduce<Record<string, TownRouteMapEntry>>(
     (accumulator, location) => {
       if (!accumulator[location.town]) {
+        const localMunicipality = normalizeMunicipalityName(
+          location.localMunicipality,
+        );
         accumulator[location.town] = {
           province: location.province,
           district: location.district,
-          localMunicipality: location.localMunicipality ?? undefined,
-          localMunicipalitySlug: location.localMunicipality
-            ? toSlug(location.localMunicipality)
+          localMunicipality: localMunicipality || undefined,
+          localMunicipalitySlug: localMunicipality
+            ? toSlug(localMunicipality)
             : undefined,
           town: location.town,
           provinceSlug: toSlug(location.province),
@@ -535,31 +617,33 @@ export async function getVhembeTownDirectory(): Promise<TownRouteMapEntry[]> {
 export async function getVhembeLocalMunicipalityDirectory(): Promise<
   VhembeLocalMunicipalityDirectoryEntry[]
 > {
-  const locations = await prisma.location.findMany({
-    where: {
-      province: "Limpopo",
-      district: "Vhembe",
-      localMunicipality: {
-        not: null,
+  const locations = await prisma.location
+    .findMany({
+      where: {
+        province: vhembeDistrict.province,
+        district: vhembeDistrict.district,
+        localMunicipality: {
+          not: null,
+        },
+        isSelectable: true,
+        isBrowseLanding: true,
+        subArea: null,
       },
-      listings: {
-        some: buildPublicLiveListingWhere(),
+      select: {
+        localMunicipality: true,
+        town: true,
       },
-    },
-    select: {
-      localMunicipality: true,
-      town: true,
-    },
-    distinct: ["localMunicipality", "town"],
-    orderBy: [{ localMunicipality: "asc" }, { town: "asc" }],
-  });
+      distinct: ["localMunicipality", "town"],
+      orderBy: [{ localMunicipality: "asc" }, { town: "asc" }],
+    })
+    .catch(() => []);
 
   const listingLocations = await prisma.listing.findMany({
     where: buildPublicLiveListingWhere({
       location: {
         is: {
-          province: "Limpopo",
-          district: "Vhembe",
+          province: vhembeDistrict.province,
+          district: vhembeDistrict.district,
           localMunicipality: {
             not: null,
           },
@@ -576,27 +660,43 @@ export async function getVhembeLocalMunicipalityDirectory(): Promise<
   });
 
   const townSetsByMunicipality = new Map<string, Set<string>>();
+  vhembeMunicipalities.forEach((municipality) => {
+    townSetsByMunicipality.set(municipality.name, new Set());
+  });
+
+  if (locations.length === 0) {
+    phaseOneVhembeLocations
+      .filter((location) => location.isBrowseLanding !== false)
+      .forEach((location) => {
+        townSetsByMunicipality
+          .get(location.municipality)
+          ?.add(location.town);
+      });
+  }
+
   locations.forEach((location) => {
-    if (!location.localMunicipality) {
+    const localMunicipality = normalizeMunicipalityName(
+      location.localMunicipality,
+    );
+    if (!localMunicipality) {
       return;
     }
 
-    const towns = townSetsByMunicipality.get(location.localMunicipality);
+    const towns = townSetsByMunicipality.get(localMunicipality);
     if (towns) {
       towns.add(location.town);
       return;
     }
 
-    townSetsByMunicipality.set(
-      location.localMunicipality,
-      new Set([location.town]),
-    );
+    townSetsByMunicipality.set(localMunicipality, new Set([location.town]));
   });
 
   const listingCountsByMunicipality = listingLocations.reduce<
     Record<string, number>
   >((accumulator, listing) => {
-    const localMunicipality = listing.location.localMunicipality;
+    const localMunicipality = normalizeMunicipalityName(
+      listing.location.localMunicipality,
+    );
     if (!localMunicipality) {
       return accumulator;
     }
@@ -634,14 +734,14 @@ export async function getVhembeTownDirectoryByLocalMunicipality(
 ): Promise<VhembeTownDirectoryEntry[]> {
   const locations = await prisma.location.findMany({
     where: {
-      province: "Limpopo",
-      district: "Vhembe",
+      province: vhembeDistrict.province,
+      district: vhembeDistrict.district,
       localMunicipality: {
         not: null,
       },
-      listings: {
-        some: buildPublicLiveListingWhere(),
-      },
+      isSelectable: true,
+      isBrowseLanding: true,
+      subArea: null,
     },
     select: {
       localMunicipality: true,
@@ -650,11 +750,20 @@ export async function getVhembeTownDirectoryByLocalMunicipality(
     distinct: ["localMunicipality", "town"],
     orderBy: [{ town: "asc" }],
   });
+  const canonicalLocations =
+    locations.length > 0
+      ? locations
+      : phaseOneVhembeLocations
+          .filter((location) => location.isBrowseLanding !== false)
+          .map((location) => ({
+            localMunicipality: location.municipality,
+            town: location.town,
+          }));
 
-  const localMunicipality = locations.find(
+  const localMunicipality = canonicalLocations.find(
     (location) =>
       location.localMunicipality &&
-      toSlug(location.localMunicipality) ===
+      toSlug(normalizeMunicipalityName(location.localMunicipality)) ===
         localMunicipalitySlug.toLowerCase(),
   )?.localMunicipality;
 
@@ -666,13 +775,21 @@ export async function getVhembeTownDirectoryByLocalMunicipality(
     .filter((location) => location.localMunicipality === localMunicipality)
     .map((location) => location.town);
 
+  const fallbackMunicipalityTowns = phaseOneVhembeLocations
+    .filter((location) => location.municipality === localMunicipality)
+    .map((location) => location.town);
+  const townsForMunicipality =
+    localMunicipalityTowns.length > 0
+      ? localMunicipalityTowns
+      : fallbackMunicipalityTowns;
+
   const townListingLocations = await prisma.listing.findMany({
     where: buildPublicLiveListingWhere({
       location: {
         is: {
           province: "Limpopo",
-          district: "Vhembe",
-          localMunicipality,
+          district: vhembeDistrict.district,
+          localMunicipality: normalizeMunicipalityName(localMunicipality),
         },
       },
     }),
@@ -693,10 +810,12 @@ export async function getVhembeTownDirectoryByLocalMunicipality(
     return accumulator;
   }, {});
 
-  return localMunicipalityTowns
+  return townsForMunicipality
     .map((town) => ({
-      localMunicipality,
-      localMunicipalitySlug: toSlug(localMunicipality),
+      localMunicipality: normalizeMunicipalityName(localMunicipality),
+      localMunicipalitySlug: toSlug(
+        normalizeMunicipalityName(localMunicipality),
+      ),
       town,
       townSlug: toSlug(town),
       listingCount: listingCountsByTown[town] ?? 0,
@@ -708,6 +827,17 @@ export async function resolveVhembeTownByMunicipalitySlugs(
   localMunicipalitySlug: string,
   townSlug: string,
 ): Promise<VhembeTownDirectoryEntry | null> {
+  const legacyRoute =
+    legacyTownRouteAliases[
+      `${localMunicipalitySlug.toLowerCase()}/${townSlug.toLowerCase()}`
+    ];
+  if (legacyRoute) {
+    return resolveVhembeTownByMunicipalitySlugs(
+      legacyRoute.localMunicipalitySlug,
+      legacyRoute.townSlug,
+    );
+  }
+
   const towns = await getVhembeTownDirectoryByLocalMunicipality(
     localMunicipalitySlug,
   );
@@ -725,16 +855,14 @@ export async function getVhembeSubAreaDirectoryByLocation(
   const [subAreaLocations, listingRows] = await Promise.all([
     prisma.location.findMany({
       where: {
-        province: "Limpopo",
-        district: "Vhembe",
-        localMunicipality,
+        province: vhembeDistrict.province,
+        district: vhembeDistrict.district,
+        localMunicipality: normalizeMunicipalityName(localMunicipality),
         town,
         subArea: {
           not: null,
         },
-        listings: {
-          some: buildPublicLiveListingWhere(),
-        },
+        isSelectable: true,
       },
       select: {
         subArea: true,
@@ -746,12 +874,12 @@ export async function getVhembeSubAreaDirectoryByLocation(
       where: buildPublicLiveListingWhere({
         location: {
           is: {
-            province: "Limpopo",
-            district: "Vhembe",
-            localMunicipality,
-            town,
-            subArea: {
-              not: null,
+          province: "Limpopo",
+          district: "Vhembe",
+          localMunicipality: normalizeMunicipalityName(localMunicipality),
+          town,
+          subArea: {
+            not: null,
             },
           },
         },
@@ -802,7 +930,7 @@ export async function getVhembeSubAreaDirectoryByLocation(
 
       accumulator.push({
         localMunicipality,
-        localMunicipalitySlug: toSlug(localMunicipality),
+        localMunicipalitySlug: toSlug(normalizeMunicipalityName(localMunicipality)),
         town,
         townSlug: toSlug(town),
         subArea: location.subArea,
@@ -857,9 +985,14 @@ export async function getLocalMunicipalityOptions(): Promise<
 > {
   const locations = await prisma.location.findMany({
     where: {
+      province: vhembeDistrict.province,
+      district: vhembeDistrict.district,
       localMunicipality: {
         not: null,
       },
+      isSelectable: true,
+      isBrowseLanding: true,
+      subArea: null,
     },
     select: {
       localMunicipality: true,
@@ -871,19 +1004,28 @@ export async function getLocalMunicipalityOptions(): Promise<
 
   const countsByMunicipality = locations.reduce<Record<string, Set<string>>>(
     (accumulator, location) => {
-      if (!location.localMunicipality) {
+      const localMunicipality = normalizeMunicipalityName(
+        location.localMunicipality,
+      );
+      if (!localMunicipality) {
         return accumulator;
       }
 
-      if (!accumulator[location.localMunicipality]) {
-        accumulator[location.localMunicipality] = new Set<string>();
+      if (!accumulator[localMunicipality]) {
+        accumulator[localMunicipality] = new Set<string>();
       }
 
-      accumulator[location.localMunicipality].add(location.town);
+      accumulator[localMunicipality].add(location.town);
       return accumulator;
     },
     {},
   );
+
+  vhembeMunicipalities.forEach((municipality) => {
+    if (!countsByMunicipality[municipality.name]) {
+      countsByMunicipality[municipality.name] = new Set<string>();
+    }
+  });
 
   return Object.entries(countsByMunicipality)
     .map(([localMunicipality, towns]) => ({
@@ -906,14 +1048,14 @@ export async function getSubAreaOptions(
   const [subAreaLocations, listingRows] = await Promise.all([
     prisma.location.findMany({
       where: {
-        localMunicipality,
+        province: vhembeDistrict.province,
+        district: vhembeDistrict.district,
+        localMunicipality: normalizeMunicipalityName(localMunicipality),
         town,
         subArea: {
           not: null,
         },
-        listings: {
-          some: buildPublicLiveListingWhere(),
-        },
+        isSelectable: true,
       },
       select: {
         subArea: true,
@@ -925,7 +1067,7 @@ export async function getSubAreaOptions(
       where: buildPublicLiveListingWhere({
         location: {
           is: {
-            localMunicipality,
+            localMunicipality: normalizeMunicipalityName(localMunicipality),
             town,
             subArea: {
               not: null,
@@ -967,6 +1109,60 @@ export async function getSubAreaOptions(
     });
     return accumulator;
   }, []);
+}
+
+export async function getVhembeLocationSelectorData(): Promise<VhembeLocationSelectorData> {
+  const [localMunicipalityOptions, townEntries] = await Promise.all([
+    getLocalMunicipalityOptions(),
+    getVhembeTownDirectory(),
+  ]);
+  const townOptionsByMunicipality = townEntries.reduce<Record<string, string[]>>(
+    (accumulator, entry) => {
+      if (!entry.localMunicipality) {
+        return accumulator;
+      }
+
+      if (!accumulator[entry.localMunicipality]) {
+        accumulator[entry.localMunicipality] = [];
+      }
+
+      if (!accumulator[entry.localMunicipality].includes(entry.town)) {
+        accumulator[entry.localMunicipality].push(entry.town);
+      }
+
+      return accumulator;
+    },
+    {},
+  );
+
+  Object.keys(townOptionsByMunicipality).forEach((municipality) => {
+    townOptionsByMunicipality[municipality].sort((left, right) =>
+      left.localeCompare(right),
+    );
+  });
+
+  const subAreaOptionsEntries = await Promise.all(
+    townEntries
+      .filter((entry) => Boolean(entry.localMunicipality))
+      .map(async (entry) => {
+        const subAreaOptions = await getSubAreaOptions(
+          entry.localMunicipality as string,
+          entry.town,
+        );
+        return {
+          key: `${entry.localMunicipality}|${entry.town}`,
+          options: subAreaOptions,
+        };
+      }),
+  );
+
+  return {
+    localMunicipalityOptions,
+    townOptionsByMunicipality,
+    subAreaOptionsByLocation: Object.fromEntries(
+      subAreaOptionsEntries.map((entry) => [entry.key, entry.options]),
+    ),
+  };
 }
 
 export async function resolveLocationFromSlugs(

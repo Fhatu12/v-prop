@@ -8,6 +8,88 @@ Scope: audit and recommendations only. No Prisma schema, migration, seed, hosted
 
 Revisit the geographic-demarcation source used by v-property before any location data changes. The current product boundary remains Limpopo Province, Vhembe District only, with portal-only posture.
 
+## Accepted Product Owner Decisions For Phase 1
+
+- Canonical hierarchy: Province -> District municipality -> Local municipality -> Market region/node -> Locality -> Locality type -> Aliases.
+- Statutory levels are province, district municipality, and local municipality.
+- Product-defined levels are market region and market node, and must not be presented as statutory boundaries.
+- All four Vhembe local municipalities are mandatory: Musina, Makhado, Thulamela, Collins Chabane.
+- Musina must appear in homepage fallback discovery.
+- Vuwani must be canonical under Collins Chabane while preserving previous Makhado/Vuwani route and search compatibility.
+- Makonde relocation remains deferred pending stronger source validation.
+- Mutale must not be represented as a current municipality; it may appear only as former-area, historical, alias, or product-context wording.
+- Municipality display remains `Makhado`; town display remains `Louis Trichardt (Makhado)` with aliases `Louis Trichardt` and `Makhado`.
+- Musina remains the municipality/town display name; `Messina` is a search alias.
+- Paired nodes must keep separate child localities: Tshilamba and Tshandama; Vhufuli and Tshitereke.
+- Admin and practitioner listing forms must use the same canonical location source.
+
+## Phase 1 Implementation Scope
+
+Phase 1 includes high-confidence towns, nodes, major settlements, existing listing-backed records, aliases, and legacy route/search compatibility. It does not attempt a complete village gazetteer.
+
+Phase 1 Makhado:
+
+- Louis Trichardt (Makhado)
+- Dzanani
+- Vleifontein
+- Waterval
+- Elim
+- Levubu
+- Tshakhuma
+- existing high-confidence Makhado records already used by listings
+
+Phase 1 Thulamela:
+
+- Thohoyandou
+- Sibasa
+- Shayandima
+- Makwarela
+- Tshilamba
+- Tshandama
+- Makonde as deferred/unresolved only
+- Lwamondo
+- Tshaulu
+- Tshikombani
+- Vhufuli
+- Tshitereke
+- Makuya
+- Tshixwadza
+- former-Mutale-area historical context where source-backed
+
+Phase 1 Collins Chabane:
+
+- Malamulele
+- Vuwani
+- Saselamani
+- Hlanganani
+- Njhakanjhaka
+- Tiyani
+- existing high-confidence Collins Chabane records already used by listings
+
+Phase 1 Musina:
+
+- Musina
+- Nancefield
+- Tshipise
+- Pontdrift
+- Madimbo
+- Mopane/Tshipise tourism-node context
+
+Deferred localities:
+
+- Makonde relocation
+- Malale
+- Domboni
+- uncertain or unsourced villages
+
+## Alias And Legacy Compatibility Policy
+
+- Canonical selector options must remain unique; aliases must not create duplicate options.
+- Aliases are search and resolution aids, not separate canonical locations.
+- Old spellings and historical names remain searchable where Product Owner approved.
+- Legacy route resolution must keep existing valid URLs reachable while canonical URLs and sitemap entries prefer canonical slugs.
+- Vuwani legacy route compatibility is specifically required for the previous Makhado/Vuwani path.
+
 ## Authoritative Sources Reviewed
 
 - Vhembe District Municipality background/history page: confirms Vhembe comprises Makhado, Musina, Thulamela, and Collins Chabane.

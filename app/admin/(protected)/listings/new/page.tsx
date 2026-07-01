@@ -3,6 +3,7 @@ import { AdminListingForm } from "@/components/admin/admin-listing-form";
 import { emptyAdminListingFormValues } from "@/lib/admin-listings";
 import { getAdminCsrfTokenFromCookie } from "@/lib/admin-auth-server";
 import { createAdminListingAction } from "@/app/admin/(protected)/listings/actions";
+import { getVhembeLocationSelectorData } from "@/lib/listings";
 
 export const metadata: Metadata = {
   title: "New Listing | Admin",
@@ -11,6 +12,11 @@ export const metadata: Metadata = {
 
 export default async function AdminNewListingPage() {
   const csrfToken = await getAdminCsrfTokenFromCookie();
+  const selectorData = await getVhembeLocationSelectorData().catch(() => ({
+    localMunicipalityOptions: [],
+    townOptionsByMunicipality: {},
+    subAreaOptionsByLocation: {},
+  }));
 
   return (
     <section className="space-y-4">
@@ -22,6 +28,9 @@ export default async function AdminNewListingPage() {
         csrfToken={csrfToken}
         values={emptyAdminListingFormValues}
         action={createAdminListingAction}
+        localMunicipalityOptions={selectorData.localMunicipalityOptions}
+        townOptionsByMunicipality={selectorData.townOptionsByMunicipality}
+        subAreaOptionsByLocation={selectorData.subAreaOptionsByLocation}
       />
     </section>
   );

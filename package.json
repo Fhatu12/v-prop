@@ -12,6 +12,7 @@
     "screenshots:guide": "tsx scripts/screenshots.ts",
     "verify:admin-leads": "tsx scripts/verify-admin-leads.ts",
     "verify:lead-enquiry-form": "tsx scripts/verify-lead-enquiry-form.ts",
+    "verify:vhembe-locations": "tsx scripts/verify-vhembe-location-hierarchy.ts",
     "sellers-guide:pdf": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-python.ps1 scripts/exportSellersGuidePdf.py",
     "db:postgres:up": "docker compose -f compose.postgres.yml --env-file .env.postgres.local up -d",
     "db:postgres:down": "docker compose -f compose.postgres.yml --env-file .env.postgres.local down",

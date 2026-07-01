@@ -728,7 +728,7 @@ export function AgentListingForm({
             <ErrorText fieldErrors={state.fieldErrors} field="district" />
           </label>
           <label className="space-y-1 text-sm">
-            <span className="font-medium">Local Municipality</span>
+            <span className="font-medium">Local municipality</span>
             <select
               name="localMunicipality"
               value={localMunicipalityValue}
@@ -756,7 +756,7 @@ export function AgentListingForm({
             />
           </label>
           <label className="space-y-1 text-sm">
-            <span className="font-medium">Town</span>
+            <span className="font-medium">Market node / locality</span>
             <select
               name="town"
               value={townValue}
@@ -767,7 +767,7 @@ export function AgentListingForm({
               required
               className={uiInputClass}
             >
-              <option value="">Select town</option>
+              <option value="">Select locality</option>
               {availableTownOptions.map((townOption) => (
                 <option key={townOption} value={townOption}>
                   {townOption}
@@ -777,7 +777,7 @@ export function AgentListingForm({
             <ErrorText fieldErrors={state.fieldErrors} field="town" />
           </label>
           <label className="space-y-1 text-sm">
-            <span className="font-medium">Area</span>
+            <span className="font-medium">Area / suburb / village</span>
             <input
               name="area"
               defaultValue={values.area}
