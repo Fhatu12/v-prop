@@ -44,6 +44,7 @@ export function ListingCard({
       ? listing.listingImages.map((image) => image.url)
       : getImageUrls(listing.images);
   const firstImage = toDisplayImageUrl(imageUrls[0], listing.category);
+  const firstImageIsSvg = firstImage.endsWith(".svg");
   const saleTypeLabel =
     listing.saleType === "FOR_SALE" ? "For Sale" : "To Rent";
   const categoryLabel = listing.category
@@ -73,6 +74,7 @@ export function ListingCard({
             src={firstImage}
             alt={listing.title}
             fill
+            unoptimized={firstImageIsSvg}
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
             className="object-cover transition duration-300 group-hover:scale-[1.02]"
           />

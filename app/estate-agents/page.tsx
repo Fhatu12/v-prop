@@ -88,6 +88,7 @@ export default async function EstateAgentsPage() {
                         src={avatarSrc}
                         alt={agent.name}
                         fill
+                        unoptimized={avatarSrc.endsWith(".svg")}
                         sizes="64px"
                         className="object-cover"
                       />

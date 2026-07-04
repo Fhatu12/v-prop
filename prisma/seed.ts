@@ -7,6 +7,7 @@ import {
   SaleType,
 } from "@prisma/client";
 import { hash } from "bcryptjs";
+import { vhembePropertyImageManifest } from "../data/vhembe-property-image-manifest";
 import {
   getListingFreshnessState,
   listingFreshnessWindowDays,
@@ -269,18 +270,6 @@ const subAreasByLocationKey: Record<string, string[]> = {
     "Mavambe East",
     "Mavambe West",
   ],
-};
-
-const seedListingImagePaths = {
-  residential: [
-    "/images/seed/residential-01.svg",
-    "/images/seed/residential-02.svg",
-  ],
-  commercial: [
-    "/images/seed/commercial-01.svg",
-    "/images/seed/commercial-02.svg",
-  ],
-  land: ["/images/seed/land-01.svg", "/images/seed/land-02.svg"],
 };
 
 const syntheticAgents: SyntheticAgentInput[] = [
@@ -611,19 +600,72 @@ function getCoordinates(location: SeedLocationInput, index: number): {
   };
 }
 
+function getListingImageUseTags(template: ListingTemplate): string[] {
+  if (template.category === ListingCategory.LAND) {
+    return ["vacant-land"];
+  }
+
+  if (template.category === ListingCategory.FARM) {
+    return ["farm-smallholding"];
+  }
+
+  if (template.category === ListingCategory.COMMERCIAL) {
+    if (template.propertyType === "Warehouse") {
+      return ["warehouse"];
+    }
+
+    if (template.propertyType === "Office") {
+      return ["office"];
+    }
+
+    return ["retail"];
+  }
+
+  if (template.propertyType === "Townhouse") {
+    return ["townhouse", "rental-unit"];
+  }
+
+  if (template.propertyType === "Apartment/Flat") {
+    return ["rental-unit", "townhouse"];
+  }
+
+  if (template.propertyType === "Garden Cottage") {
+    return ["garden-cottage", "residential-house"];
+  }
+
+  return ["residential-house"];
+}
+
 function getListingImagePaths(
-  category: ListingCategory,
+  template: ListingTemplate,
+  location: SeedLocationInput,
   index: number,
 ): string[] {
+  const useTags = getListingImageUseTags(template);
+  const compatibleImages = vhembePropertyImageManifest.filter((image) =>
+    image.allowedListingUseTags.some((tag) => useTags.includes(tag)),
+  );
+  const municipalityImages = compatibleImages.filter(
+    (image) => image.intendedMunicipality === location.localMunicipality,
+  );
   const sourceImages =
-    category === ListingCategory.COMMERCIAL
-      ? seedListingImagePaths.commercial
-      : category === ListingCategory.LAND || category === ListingCategory.FARM
-        ? seedListingImagePaths.land
-        : seedListingImagePaths.residential;
+    municipalityImages.length >= 3 ? municipalityImages : compatibleImages;
+
+  if (sourceImages.length < 3) {
+    throw new Error(
+      `Expected at least three compatible images for ${template.propertyType}`,
+    );
+  }
+
+  const orderedImages = [...sourceImages].sort((left, right) =>
+    left.filename.localeCompare(right.filename),
+  );
+  const startIndex = index % orderedImages.length;
 
   return Array.from({ length: 3 }, (_, imageOffset) => {
-    return sourceImages[(index + imageOffset) % sourceImages.length];
+    const image =
+      orderedImages[(startIndex + imageOffset) % orderedImages.length];
+    return image.publicPath;
   });
 }
 
@@ -948,12 +990,12 @@ async function getOrCreateSubAreaLocationId(
         sourceLabel: metadata.sourceLabel,
         deferredReason: metadata.deferredReason,
         legacySlugs: metadata.legacySlugs,
-          isCanonical: metadata.isCanonical,
-          isSelectable: metadata.isSelectable,
-          isBrowseLanding: metadata.isBrowseLanding,
-          parentId,
-        },
-      });
+        isCanonical: metadata.isCanonical,
+        isSelectable: metadata.isSelectable,
+        isBrowseLanding: metadata.isBrowseLanding,
+        parentId,
+      },
+    });
     await seedLocationAliases(existingLocation.id, metadata.aliases);
     return existingLocation.id;
   }
@@ -1086,7 +1128,7 @@ async function main() {
     }
 
     const coordinates = getCoordinates(location, index);
-    const imagePaths = getListingImagePaths(template.category, index);
+    const imagePaths = getListingImagePaths(template, location, index);
     const listing = await prisma.listing.create({
       data: {
         title: `Synthetic Demo: ${template.headline} in ${location.area}`,

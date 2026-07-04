@@ -160,62 +160,67 @@ export default async function AdminReviewQueuePage({
               </tr>
             </thead>
             <tbody>
-              {listings.map((listing) => (
-                <tr
-                  key={listing.id}
-                  className="border-b border-[color:var(--border)] align-top"
-                >
-                  <td className="px-2 py-2">
-                    <div className="relative h-14 w-20 overflow-hidden rounded-lg border border-[color:var(--border)]">
-                      <Image
-                        src={toDisplayImageUrl(
-                          listing.listingImages[0]?.url,
-                          listing.category,
-                        )}
-                        alt={listing.title}
-                        fill
-                        sizes="80px"
-                        className="object-cover"
-                      />
-                    </div>
-                  </td>
-                  <td className="px-2 py-2">{listing.title}</td>
-                  <td className="px-2 py-2">
-                    {listing.agent.name}
-                    <div className="text-xs text-[color:var(--muted-foreground)]">
-                      {listing.agent.email}
-                    </div>
-                    <div
-                      className={`text-xs ${
-                        listing.agent.ppraVerifiedAt
-                          ? "text-emerald-700"
-                          : "text-amber-700"
-                      }`}
-                    >
-                      {listing.agent.ppraVerifiedAt
-                        ? "PPRA launch verified"
-                        : "Verification required"}
-                    </div>
-                  </td>
-                  <td className="px-2 py-2">
-                    {listing.location.town}, {listing.location.area}
-                  </td>
-                  <td className="px-2 py-2">
-                    {listing.saleType} / {listing.category}
-                  </td>
-                  <td className="px-2 py-2">
-                    R {listing.price.toLocaleString()}
-                  </td>
-                  <td className="px-2 py-2">
-                    <Link
-                      href={`/admin/review/${listing.id}`}
-                      className="font-medium text-[color:var(--primary)]"
-                    >
-                      Review
-                    </Link>
-                  </td>
-                </tr>
-              ))}
+              {listings.map((listing) => {
+                const listingImageSrc = toDisplayImageUrl(
+                  listing.listingImages[0]?.url,
+                  listing.category,
+                );
+
+                return (
+                  <tr
+                    key={listing.id}
+                    className="border-b border-[color:var(--border)] align-top"
+                  >
+                    <td className="px-2 py-2">
+                      <div className="relative h-14 w-20 overflow-hidden rounded-lg border border-[color:var(--border)]">
+                        <Image
+                          src={listingImageSrc}
+                          alt={listing.title}
+                          fill
+                          unoptimized={listingImageSrc.endsWith(".svg")}
+                          sizes="80px"
+                          className="object-cover"
+                        />
+                      </div>
+                    </td>
+                    <td className="px-2 py-2">{listing.title}</td>
+                    <td className="px-2 py-2">
+                      {listing.agent.name}
+                      <div className="text-xs text-[color:var(--muted-foreground)]">
+                        {listing.agent.email}
+                      </div>
+                      <div
+                        className={`text-xs ${
+                          listing.agent.ppraVerifiedAt
+                            ? "text-emerald-700"
+                            : "text-amber-700"
+                        }`}
+                      >
+                        {listing.agent.ppraVerifiedAt
+                          ? "PPRA launch verified"
+                          : "Verification required"}
+                      </div>
+                    </td>
+                    <td className="px-2 py-2">
+                      {listing.location.town}, {listing.location.area}
+                    </td>
+                    <td className="px-2 py-2">
+                      {listing.saleType} / {listing.category}
+                    </td>
+                    <td className="px-2 py-2">
+                      R {listing.price.toLocaleString()}
+                    </td>
+                    <td className="px-2 py-2">
+                      <Link
+                        href={`/admin/review/${listing.id}`}
+                        className="font-medium text-[color:var(--primary)]"
+                      >
+                        Review
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

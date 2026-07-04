@@ -969,48 +969,53 @@ export function AgentListingForm({
           </p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {imageItems.map((image, index) => (
-              <li key={image.id} className={`space-y-2 p-3 ${uiCardClass}`}>
-                <div className="relative h-36 overflow-hidden rounded-xl">
-                  <Image
-                    src={toDisplayImageUrl(image.url)}
-                    alt={`Listing photo ${index + 1}`}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                    className="object-cover"
-                  />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleMoveImage(index, -1)}
-                    disabled={index === 0 || activeImageId === image.id}
-                    className={uiButtonSecondaryClass}
-                  >
-                    Up
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleMoveImage(index, 1)}
-                    disabled={
-                      index === imageItems.length - 1 ||
-                      activeImageId === image.id
-                    }
-                    className={uiButtonSecondaryClass}
-                  >
-                    Down
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteImage(image.id)}
-                    disabled={activeImageId === image.id}
-                    className={uiButtonSecondaryClass}
-                  >
-                    {activeImageId === image.id ? "Deleting..." : "Delete"}
-                  </button>
-                </div>
-              </li>
-            ))}
+            {imageItems.map((image, index) => {
+              const imageSrc = toDisplayImageUrl(image.url);
+
+              return (
+                <li key={image.id} className={`space-y-2 p-3 ${uiCardClass}`}>
+                  <div className="relative h-36 overflow-hidden rounded-xl">
+                    <Image
+                      src={imageSrc}
+                      alt={`Listing photo ${index + 1}`}
+                      fill
+                      unoptimized={imageSrc.endsWith(".svg")}
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleMoveImage(index, -1)}
+                      disabled={index === 0 || activeImageId === image.id}
+                      className={uiButtonSecondaryClass}
+                    >
+                      Up
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMoveImage(index, 1)}
+                      disabled={
+                        index === imageItems.length - 1 ||
+                        activeImageId === image.id
+                      }
+                      className={uiButtonSecondaryClass}
+                    >
+                      Down
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteImage(image.id)}
+                      disabled={activeImageId === image.id}
+                      className={uiButtonSecondaryClass}
+                    >
+                      {activeImageId === image.id ? "Deleting..." : "Delete"}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

@@ -276,6 +276,9 @@ export default async function ListingDetailsPage({ params }: PageProps) {
       <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
         <div className="space-y-6 xl:col-start-1">
           <ListingGallery images={galleryImages} />
+          <p className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--muted)] px-4 py-3 text-xs text-[color:var(--muted-foreground)]">
+            Preview listings and images are synthetic demonstration content.
+          </p>
 
           <section className={`space-y-4 ${uiSectionCardClass}`}>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted-foreground)]">

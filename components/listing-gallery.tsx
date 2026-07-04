@@ -24,6 +24,10 @@ function clampIndex(index: number, maxIndex: number): number {
   return index;
 }
 
+function isSvgImage(src: string): boolean {
+  return src.endsWith(".svg");
+}
+
 export function ListingGallery({
   images,
   initialIndex = 0,
@@ -60,6 +64,7 @@ export function ListingGallery({
           src={activeImage.src}
           alt={activeImage.alt}
           fill
+          unoptimized={isSvgImage(activeImage.src)}
           sizes="100vw"
           className="object-cover"
         />
@@ -110,6 +115,7 @@ export function ListingGallery({
                   src={image.src}
                   alt={image.alt}
                   fill
+                  unoptimized={isSvgImage(image.src)}
                   sizes="200px"
                   className="object-cover"
                 />
