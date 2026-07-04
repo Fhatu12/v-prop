@@ -90,7 +90,13 @@ Implemented aliases include:
 - `Vhufuli-Tshitereke` paired-node compatibility while keeping separate `Vhufuli` and `Tshitereke`
 - `Makhado / Vuwani` legacy-route compatibility
 
-Aliases do not create duplicate canonical selector options.
+Direct locality aliases resolve to one canonical locality. Paired market-node
+aliases are the deliberate exception: `Tshilamba-Tshandama` resolves only to
+`Tshilamba` and `Tshandama`, and `Vhufuli-Tshitereke` resolves only to
+`Vhufuli` and `Tshitereke`.
+
+Aliases do not create duplicate canonical selector options, and paired
+market-node alias labels are not selectable as separate canonical locations.
 
 ## Makonde Handling
 

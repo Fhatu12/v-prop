@@ -16,6 +16,13 @@ function assert(condition: unknown, message: string): asserts condition {
   }
 }
 
+function assertSameSet<T>(actual: Set<T>, expected: Set<T>, message: string) {
+  assert(actual.size === expected.size, message);
+  expected.forEach((value) => {
+    assert(actual.has(value), message);
+  });
+}
+
 async function main() {
   const [{ prisma }, listings, sitemapModule] = await Promise.all([
     import("@/lib/prisma"),
@@ -51,9 +58,17 @@ async function main() {
       .filter(Boolean),
   );
 
-  ["Musina", "Makhado", "Thulamela", "Collins Chabane"].forEach((name) => {
-    assert(municipalityNames.has(name), `Missing municipality: ${name}`);
-  });
+  const expectedMunicipalities = new Set([
+    "Musina",
+    "Makhado",
+    "Thulamela",
+    "Collins Chabane",
+  ]);
+  assertSameSet(
+    municipalityNames,
+    expectedMunicipalities,
+    "Expected exactly four canonical Vhembe municipalities",
+  );
   assert(!municipalityNames.has("Mutale"), "Mutale must not be a municipality");
 
   const vuwaniLocations = await prisma.location.findMany({
@@ -123,6 +138,43 @@ async function main() {
     assert(aliasKeys.has(key), `Missing alias ${key}`);
   });
 
+  const aliasesByKey = aliases.reduce<
+    Record<string, Array<{ town: string; localMunicipality: string | null }>>
+  >((accumulator, alias) => {
+    const key = `${alias.kind}:${alias.slug}`;
+    accumulator[key] = accumulator[key] ?? [];
+    accumulator[key].push(alias.location);
+    return accumulator;
+  }, {});
+  Object.entries(aliasesByKey)
+    .filter(([key]) => !key.startsWith("paired-node:"))
+    .forEach(([key, locations]) => {
+      assert(locations.length === 1, `Direct alias must resolve once: ${key}`);
+    });
+
+  const expectedPairedAliases: Record<string, string[]> = {
+    "paired-node:tshilamba-tshandama": ["Tshandama", "Tshilamba"],
+    "paired-node:vhufuli-tshitereke": ["Tshitereke", "Vhufuli"],
+  };
+  Object.entries(expectedPairedAliases).forEach(([key, expectedTowns]) => {
+    const actualTowns = new Set(
+      (aliasesByKey[key] ?? []).map((location) => location.town),
+    );
+    assertSameSet(
+      actualTowns,
+      new Set(expectedTowns),
+      `Paired alias must resolve only to approved child localities: ${key}`,
+    );
+  });
+  Object.entries(aliasesByKey)
+    .filter(([key]) => key.startsWith("paired-node:"))
+    .forEach(([key]) => {
+      assert(
+        Object.hasOwn(expectedPairedAliases, key),
+        `Unexpected paired-node alias: ${key}`,
+      );
+    });
+
   const pairedLocalities = await prisma.location.findMany({
     where: {
       town: {
@@ -159,6 +211,22 @@ async function main() {
     ),
     "Vuwani must appear under Collins Chabane selector options",
   );
+  const thulamelaTownOptions = selectorData.townOptionsByMunicipality.Thulamela ?? [];
+  ["Tshilamba", "Tshandama", "Vhufuli", "Tshitereke"].forEach((town) => {
+    assert(
+      thulamelaTownOptions.includes(town),
+      `Paired child locality must remain selectable: ${town}`,
+    );
+  });
+  const selectorTownOptions = Object.values(
+    selectorData.townOptionsByMunicipality,
+  ).flat();
+  ["Tshilamba-Tshandama", "Vhufuli-Tshitereke"].forEach((aliasName) => {
+    assert(
+      !selectorTownOptions.includes(aliasName),
+      `Paired alias must not appear as a canonical selector option: ${aliasName}`,
+    );
+  });
 
   const routes = await sitemap();
   const routeUrls = routes.map((route) => route.url);
@@ -186,6 +254,9 @@ async function main() {
   ]);
   const orphanListingCount = Number(orphanRows[0]?.count ?? 0);
 
+  assert(locationCount === 52, "Expected exactly 52 seeded Location rows");
+  assert(listingCount === 50, "Expected exactly 50 seeded Listing rows");
+  assert(municipalityNames.size === 4, "Expected exactly four municipalities");
   assert(orphanListingCount === 0, "Listings must retain location FKs");
   console.log(
     JSON.stringify(
