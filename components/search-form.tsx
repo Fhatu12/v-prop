@@ -50,6 +50,7 @@ export function SearchForm({
 }: SearchFormProps) {
   const router = useRouter();
   const isHero = variant === "hero";
+  const formIdPrefix = `property-search-${variant}`;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -178,20 +179,34 @@ export function SearchForm({
                   Price range (ZAR)
                 </span>
                 <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="number"
-                    name="minPrice"
-                    min={0}
-                    placeholder="Min"
-                    className={uiInputClass}
-                  />
-                  <input
-                    type="number"
-                    name="maxPrice"
-                    min={0}
-                    placeholder="Max"
-                    className={uiInputClass}
-                  />
+                  <label
+                    htmlFor={`${formIdPrefix}-min-price`}
+                    className="block"
+                  >
+                    <span className="sr-only">Minimum price</span>
+                    <input
+                      id={`${formIdPrefix}-min-price`}
+                      type="number"
+                      name="minPrice"
+                      min={0}
+                      placeholder="Min"
+                      className={uiInputClass}
+                    />
+                  </label>
+                  <label
+                    htmlFor={`${formIdPrefix}-max-price`}
+                    className="block"
+                  >
+                    <span className="sr-only">Maximum price</span>
+                    <input
+                      id={`${formIdPrefix}-max-price`}
+                      type="number"
+                      name="maxPrice"
+                      min={0}
+                      placeholder="Max"
+                      className={uiInputClass}
+                    />
+                  </label>
                 </div>
               </div>
 
@@ -220,11 +235,15 @@ export function SearchForm({
                 />
               </label>
 
-              <label className="space-y-1.5 text-sm">
+              <label
+                htmlFor={`${formIdPrefix}-sort`}
+                className="space-y-1.5 text-sm"
+              >
                 <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--muted-foreground)]">
-                  Sort
+                  Sort results
                 </span>
                 <select
+                  id={`${formIdPrefix}-sort`}
                   name="sort"
                   defaultValue="newest"
                   className={uiInputClass}
@@ -315,20 +334,34 @@ export function SearchForm({
                 Price range (ZAR)
               </span>
               <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="number"
-                  name="minPrice"
-                  min={0}
-                  placeholder="Min"
-                  className={uiInputClass}
-                />
-                <input
-                  type="number"
-                  name="maxPrice"
-                  min={0}
-                  placeholder="Max"
-                  className={uiInputClass}
-                />
+                <label
+                  htmlFor={`${formIdPrefix}-min-price`}
+                  className="block"
+                >
+                  <span className="sr-only">Minimum price</span>
+                  <input
+                    id={`${formIdPrefix}-min-price`}
+                    type="number"
+                    name="minPrice"
+                    min={0}
+                    placeholder="Min"
+                    className={uiInputClass}
+                  />
+                </label>
+                <label
+                  htmlFor={`${formIdPrefix}-max-price`}
+                  className="block"
+                >
+                  <span className="sr-only">Maximum price</span>
+                  <input
+                    id={`${formIdPrefix}-max-price`}
+                    type="number"
+                    name="maxPrice"
+                    min={0}
+                    placeholder="Max"
+                    className={uiInputClass}
+                  />
+                </label>
               </div>
             </div>
 
@@ -357,11 +390,15 @@ export function SearchForm({
               />
             </label>
 
-            <label className="space-y-1 text-sm">
+            <label
+              htmlFor={`${formIdPrefix}-sort`}
+              className="space-y-1 text-sm"
+            >
               <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
-                Sort
+                Sort results
               </span>
               <select
+                id={`${formIdPrefix}-sort`}
                 name="sort"
                 defaultValue="newest"
                 className={uiInputClass}

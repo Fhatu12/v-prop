@@ -8,6 +8,7 @@ import {
 } from "@/components/ui";
 
 type ListingFilterFormProps = {
+  idPrefix: string;
   pathname: string;
   filters: {
     q?: string;
@@ -44,6 +45,7 @@ function getCountLabel(
 }
 
 export function ListingFilterForm({
+  idPrefix,
   pathname,
   filters,
   townOptions,
@@ -56,6 +58,9 @@ export function ListingFilterForm({
   clearAgentHref,
   clearTownRequested,
 }: ListingFilterFormProps) {
+  const minPriceId = `${idPrefix}-min-price`;
+  const maxPriceId = `${idPrefix}-max-price`;
+
   return (
     <form action={pathname} method="get" className="space-y-4">
       <label className="block space-y-1.5 text-sm">
@@ -133,22 +138,30 @@ export function ListingFilterForm({
           Price range (ZAR)
         </span>
         <div className="grid grid-cols-2 gap-2">
-          <input
-            type="number"
-            name="minPrice"
-            min={0}
-            defaultValue={filters.minPrice ?? ""}
-            placeholder="Min"
-            className={uiInputClass}
-          />
-          <input
-            type="number"
-            name="maxPrice"
-            min={0}
-            defaultValue={filters.maxPrice ?? ""}
-            placeholder="Max"
-            className={uiInputClass}
-          />
+          <label htmlFor={minPriceId} className="block">
+            <span className="sr-only">Minimum price</span>
+            <input
+              id={minPriceId}
+              type="number"
+              name="minPrice"
+              min={0}
+              defaultValue={filters.minPrice ?? ""}
+              placeholder="Min"
+              className={uiInputClass}
+            />
+          </label>
+          <label htmlFor={maxPriceId} className="block">
+            <span className="sr-only">Maximum price</span>
+            <input
+              id={maxPriceId}
+              type="number"
+              name="maxPrice"
+              min={0}
+              defaultValue={filters.maxPrice ?? ""}
+              placeholder="Max"
+              className={uiInputClass}
+            />
+          </label>
         </div>
       </div>
 

@@ -162,6 +162,7 @@ export async function ListingResultsPage({
   const showSubAreaFilter =
     subAreaDirectory.length > 0 && !queryOptions.locationContext?.subArea;
   const activeFilterCount = activeFilterLabels.length;
+  const sortSelectId = "listing-results-sort";
 
   function renderSortHiddenFields() {
     return (
@@ -240,6 +241,7 @@ export async function ListingResultsPage({
           </summary>
           <div className="border-t border-[color:var(--border)] px-5 py-5">
             <ListingFilterForm
+              idPrefix="mobile-listing-filter"
               pathname={pathname}
               filters={filters}
               townOptions={townOptions}
@@ -271,6 +273,7 @@ export async function ListingResultsPage({
             </p>
           </div>
           <ListingFilterForm
+            idPrefix="desktop-listing-filter"
             pathname={pathname}
             filters={filters}
             townOptions={townOptions}
@@ -315,7 +318,11 @@ export async function ListingResultsPage({
                   className="flex flex-wrap items-center gap-2"
                 >
                   {renderSortHiddenFields()}
+                  <label htmlFor={sortSelectId} className="sr-only">
+                    Sort results
+                  </label>
                   <select
+                    id={sortSelectId}
                     name="sort"
                     defaultValue={filters.sort}
                     className={uiInputClass}

@@ -193,3 +193,26 @@ Remaining asset-pool limitations:
 - Commercial/office/retail reuse remains constrained by only three true commercial storefront/office assets.
 - Warehouse primary uniqueness across a full six-card commercial-rental page is mathematically constrained by only two industrial primary assets.
 - Hospitality assets remain approved but unused because the current seed still has no hospitality/accommodation listing type.
+
+## Public Search Control Accessibility Correction
+
+Date: 2026-07-05
+Commit intent: `fix: label property search controls`
+
+The QA accessibility review found that the public property search controls for minimum price, maximum price, and result sorting relied on placeholders or surrounding context instead of direct programmatic labels.
+
+Correction:
+
+- Minimum price controls now expose the accessible name `Minimum price`.
+- Maximum price controls now expose the accessible name `Maximum price`.
+- Result sorting selects now expose the accessible name `Sort results`.
+- Price labels preserve the existing visible `Price range (ZAR)` grouping and use the existing `sr-only` utility where visible duplicate text would clutter the layout.
+- Mobile and desktop filter forms use distinct ID prefixes so the coexisting DOM variants do not create duplicate IDs.
+- Query parameters, filter defaults, sort values, town locks, and route-specific browse semantics remain unchanged.
+
+Focused regression coverage:
+
+- Added `npm run verify:search-control-labels`.
+- The verifier checks `/for-sale`, `/to-rent`, `/commercial/for-sale`, and `/for-sale/limpopo/vhembe/thulamela/thohoyandou`.
+- Viewports checked: `360x740`, `430x932`, `768x1024`, and `1440x900`.
+- The verifier asserts no duplicate IDs, no missing labels on affected controls, exact accessible names after hydration, keyboard focus on sort, price filter URL behavior, sort URL preservation, reset behavior, and no horizontal overflow.
