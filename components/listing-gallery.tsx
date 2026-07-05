@@ -56,7 +56,7 @@ export function ListingGallery({
   }
 
   return (
-    <section className="space-y-3">
+    <section className="min-w-0 space-y-3">
       <div
         className={`relative h-72 overflow-hidden sm:h-[420px] ${uiCardClass}`}
       >
@@ -95,7 +95,7 @@ export function ListingGallery({
       </div>
 
       {images.length > 1 && (
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+        <div className="grid min-w-0 grid-cols-3 gap-2 sm:grid-cols-7">
           {images.map((image, index) => {
             const isActive = index === activeIndex;
             return (

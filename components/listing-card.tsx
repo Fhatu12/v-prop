@@ -5,6 +5,7 @@ import { ListingFreshnessIndicator } from "@/components/listing-freshness-indica
 import { uiCardClass } from "@/components/ui";
 import { formatCurrency, getImageUrls, toDisplayImageUrl } from "@/lib/format";
 import { getListingFreshnessState } from "@/lib/listing-freshness";
+import { getVhembePropertyImageAlt } from "@/lib/vhembe-property-images";
 
 type ListingCardProps = {
   listing: {
@@ -45,6 +46,10 @@ export function ListingCard({
       : getImageUrls(listing.images);
   const firstImage = toDisplayImageUrl(imageUrls[0], listing.category);
   const firstImageIsSvg = firstImage.endsWith(".svg");
+  const firstImageAlt = getVhembePropertyImageAlt(
+    firstImage,
+    `${listing.propertyType} listing in ${listing.location.town}, ${listing.location.area}`,
+  );
   const saleTypeLabel =
     listing.saleType === "FOR_SALE" ? "For Sale" : "To Rent";
   const categoryLabel = listing.category
@@ -72,7 +77,7 @@ export function ListingCard({
         <div className={`relative w-full overflow-hidden ${imageHeightClass}`}>
           <Image
             src={firstImage}
-            alt={listing.title}
+            alt={firstImageAlt}
             fill
             unoptimized={firstImageIsSvg}
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"

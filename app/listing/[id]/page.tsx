@@ -16,6 +16,7 @@ import {
 } from "@/lib/listing-freshness";
 import { buildPublicLiveListingWhere } from "@/lib/listings";
 import { prisma } from "@/lib/prisma";
+import { getVhembePropertyImageAlt } from "@/lib/vhembe-property-images";
 
 type PageProps = {
   params: Promise<{ id: string }> | { id: string };
@@ -102,7 +103,10 @@ export default async function ListingDetailsPage({ params }: PageProps) {
   const gallery = imageUrls.length > 0 ? imageUrls : [galleryFallbackImage];
   const galleryImages = gallery.map((imageUrl, index) => ({
     src: imageUrl,
-    alt: `${listingData.title} photo ${index + 1}`,
+    alt: getVhembePropertyImageAlt(
+      imageUrl,
+      `${listingData.propertyType} listing photo ${index + 1}`,
+    ),
   }));
   const saleTypeLabel =
     listingData.saleType === "FOR_SALE" ? "For Sale" : "To Rent";
@@ -274,7 +278,7 @@ export default async function ListingDetailsPage({ params }: PageProps) {
       </Link>
 
       <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
-        <div className="space-y-6 xl:col-start-1">
+        <div className="min-w-0 space-y-6 xl:col-start-1">
           <ListingGallery images={galleryImages} />
           <p className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--muted)] px-4 py-3 text-xs text-[color:var(--muted-foreground)]">
             Preview listings and images are synthetic demonstration content.
@@ -319,11 +323,11 @@ export default async function ListingDetailsPage({ params }: PageProps) {
           </section>
         </div>
 
-        <aside className="xl:sticky xl:top-24 xl:col-start-2 xl:row-span-2">
+        <aside className="min-w-0 xl:sticky xl:top-24 xl:col-start-2 xl:row-span-2">
           {renderEnquiryPanel()}
         </aside>
 
-        <div className="space-y-6 xl:col-start-1">
+        <div className="min-w-0 space-y-6 xl:col-start-1">
           <article className={`space-y-3 ${uiSectionCardClass}`}>
             <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
               Overview

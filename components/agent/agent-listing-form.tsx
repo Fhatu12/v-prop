@@ -17,6 +17,7 @@ import {
   type AgentListingActionState,
   type AgentListingFormValues,
 } from "@/lib/agent-listings";
+import { getVhembePropertyImageAlt } from "@/lib/vhembe-property-images";
 
 type ListingFormAction = (
   state: AgentListingActionState,
@@ -971,13 +972,17 @@ export function AgentListingForm({
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {imageItems.map((image, index) => {
               const imageSrc = toDisplayImageUrl(image.url);
+              const imageAlt = getVhembePropertyImageAlt(
+                imageSrc,
+                `Listing photo ${index + 1}`,
+              );
 
               return (
                 <li key={image.id} className={`space-y-2 p-3 ${uiCardClass}`}>
                   <div className="relative h-36 overflow-hidden rounded-xl">
                     <Image
                       src={imageSrc}
-                      alt={`Listing photo ${index + 1}`}
+                      alt={imageAlt}
                       fill
                       unoptimized={imageSrc.endsWith(".svg")}
                       sizes="(max-width: 768px) 100vw, 33vw"

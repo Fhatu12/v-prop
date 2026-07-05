@@ -122,3 +122,74 @@ QA should prioritize:
 - synthetic disclosure visibility on listing detail
 - Vuwani/Collins Chabane and Mutale-not-municipality invariants
 - seed determinism and `ListingImage` ordering
+
+## Follow-up Rebalance Correction
+
+Date: 2026-07-05
+Commit intent: `fix: rebalance vhembe listing image assignments`
+
+The UI/UX review found avoidable primary-image repetition, weak warehouse/gallery coherence, and title-based alt text on runtime property imagery. The follow-up correction keeps the same 26 approved JPEG assets, 50 seeded listings, and 150 `ListingImage` rows.
+
+Addressed findings:
+
+- Commercial browse primaries now use deterministic primary pools separately from secondary gallery pools.
+- The first visible commercial for-sale results avoid repeated primaries.
+- The first visible commercial to-rent results avoid repeated primaries; the full page still has a documented constraint because only two industrial assets are suitable warehouse primaries.
+- The initial Vuwani for-sale result set avoids repeated primaries while Vuwani remains under Collins Chabane.
+- `vhembe-commercial-05.jpg` is now treated as office/commercial-block imagery and is not used as a warehouse primary.
+- Warehouse galleries lead with `vhembe-industrial-01.jpg` or `vhembe-industrial-02.jpg`; `vhembe-commercial-05.jpg` is allowed only as a secondary warehouse-compatible commercial-block asset.
+- Townhouse and flat galleries prefer townhouse/complex assets, with compact residential images used as supporting rental imagery.
+- Garden-cottage galleries use compact residential/garden-home imagery.
+- Vacant-land galleries avoid completed-building-dominant assets.
+- Farm/smallholding galleries use agricultural/smallholding land assets and avoid unrelated commercial buildings.
+
+Reuse summary:
+
+| Asset                       | Before total assignments | After total assignments | Note                                                                                                                   |
+| --------------------------- | -----------------------: | ----------------------: | ---------------------------------------------------------------------------------------------------------------------- |
+| `vhembe-commercial-05.jpg`  |                       14 |                      10 | Still above 8 because office and warehouse-secondary pools are small.                                                  |
+| `vhembe-residential-02.jpg` |                       11 |                       8 | Reduced by separating townhouse/rental pools.                                                                          |
+| `vhembe-commercial-01.jpg`  |                       10 |                      10 | Commercial storefront/office pool constraint.                                                                          |
+| `vhembe-commercial-04.jpg`  |                       10 |                       9 | Commercial storefront/office pool constraint.                                                                          |
+| `vhembe-land-03.jpg`        |                       10 |                       5 | Reduced by separating vacant-land and farm gallery use.                                                                |
+| `vhembe-residential-05.jpg` |                       10 |                       1 | Reduced by avoiding large detached-house imagery in rental galleries.                                                  |
+| `vhembe-land-01.jpg`        |                        5 |                      10 | Increased as a plausible open-land/smallholding secondary, replacing drier land reuse.                                 |
+| `vhembe-industrial-01.jpg`  |                        4 |                       9 | Increased because it is the only flexible non-storefront commercial/warehouse asset besides the two industrial images. |
+
+Primary-image uniqueness rules:
+
+- Primary image assignment is selected before secondary gallery selection.
+- Initial visible commercial and Vuwani result sets must have unique primaries.
+- Adjacent listings in checked result sets must not repeat a primary image.
+- Where a category pool is smaller than a full result page, the verifier checks the first visible slice and reports remaining reuse constraints instead of hiding them with unrelated imagery.
+
+Alt-text strategy:
+
+- Manifest alt text now describes visible content directly and no longer repeats the old `Synthetic demonstration image of...` prefix.
+- Synthetic status remains represented by `synthetic: true`, source documentation, and the visible listing-detail disclosure.
+- Runtime cards, homepage featured listings, browse cards, listing-detail galleries, admin review previews, and practitioner image previews resolve manifest visual alt text when an image path is in the approved manifest.
+- Non-manifest images use concise listing/photo fallbacks and do not expose raw filenames.
+
+Verifier additions:
+
+- Manifest alt descriptions must be non-empty, non-filename, and not use the old repeated synthetic prefix.
+- Listing image paths must resolve through the manifest.
+- `vhembe-commercial-05.jpg` must not be a warehouse primary.
+- Warehouse primaries must use industrial imagery.
+- Commercial and Vuwani first visible result sets must have unique primaries.
+- Checked result sets must avoid adjacent primary repeats.
+- Galleries must keep three distinct paths.
+- Rejected assets remain excluded.
+- `50` listings, `150` listing-image rows, `52` locations, zero orphan images, Vuwani/Collins Chabane, Mutale absence, Makonde deferral, and zero pre-browser leads/audits are asserted.
+- The verifier prints highest total reuse, highest primary reuse, assets above eight assignments, and result sets containing repeated primaries.
+
+Sequential validation requirement:
+
+- Run local database and browser-dependent checks sequentially against the shared `.next` output and local PostgreSQL database.
+- Do not run build/browser verifiers concurrently.
+
+Remaining asset-pool limitations:
+
+- Commercial/office/retail reuse remains constrained by only three true commercial storefront/office assets.
+- Warehouse primary uniqueness across a full six-card commercial-rental page is mathematically constrained by only two industrial primary assets.
+- Hospitality assets remain approved but unused because the current seed still has no hospitality/accommodation listing type.

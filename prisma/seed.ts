@@ -24,8 +24,7 @@ const prisma = new PrismaClient();
 const syntheticAgentCount = 10;
 const syntheticListingCount = 50;
 const stripePriceIdBasic =
-  (process.env.STRIPE_PRICE_ID_BASIC || "").trim() ||
-  "price_placeholder_basic";
+  (process.env.STRIPE_PRICE_ID_BASIC || "").trim() || "price_placeholder_basic";
 const now = new Date();
 
 type SeedLocationInput = {
@@ -210,11 +209,7 @@ const seedLocations: SeedLocationInput[] = [
 ];
 
 const subAreasByLocationKey: Record<string, string[]> = {
-  "Thohoyandou|Sibasa": [
-    "Sibasa Zone 1",
-    "Sibasa Zone 2",
-    "Sibasa Zone 3",
-  ],
+  "Thohoyandou|Sibasa": ["Sibasa Zone 1", "Sibasa Zone 2", "Sibasa Zone 3"],
   "Thohoyandou|Maniini": [
     "Maniini Extension 1",
     "Maniini Extension 2",
@@ -230,46 +225,18 @@ const subAreasByLocationKey: Record<string, string[]> = {
     "Songozwi Extension 2",
     "Songozwi Ridge",
   ],
-  "Musina|Nancefield": [
-    "Nancefield West",
-    "Nancefield East",
-    "Border Yard",
-  ],
+  "Musina|Nancefield": ["Nancefield West", "Nancefield East", "Border Yard"],
   "Malamulele|Section E": [
     "Section E North",
     "Section E South",
     "Section E Gardens",
   ],
-  "Dzanani|Dzanani": [
-    "Dzanani Central",
-    "Madombidzha",
-    "Sinthumule",
-  ],
-  "Vuwani|Vuwani": [
-    "Vuwani Central",
-    "Makonde",
-    "Mphaila",
-  ],
-  "Tshakhuma|Tshakhuma": [
-    "Tshakhuma Central",
-    "Miluwani",
-    "Mamburu",
-  ],
-  "Mukula|Mukula": [
-    "Mukula Central",
-    "Mukula East",
-    "Mukula West",
-  ],
-  "Tshipise|Tshipise": [
-    "Tshipise Central",
-    "Tshipise East",
-    "Tshipise West",
-  ],
-  "Mavambe|Mavambe": [
-    "Mavambe Central",
-    "Mavambe East",
-    "Mavambe West",
-  ],
+  "Dzanani|Dzanani": ["Dzanani Central", "Madombidzha", "Sinthumule"],
+  "Vuwani|Vuwani": ["Vuwani Central", "Makonde", "Mphaila"],
+  "Tshakhuma|Tshakhuma": ["Tshakhuma Central", "Miluwani", "Mamburu"],
+  "Mukula|Mukula": ["Mukula Central", "Mukula East", "Mukula West"],
+  "Tshipise|Tshipise": ["Tshipise Central", "Tshipise East", "Tshipise West"],
+  "Mavambe|Mavambe": ["Mavambe Central", "Mavambe East", "Mavambe West"],
 };
 
 const syntheticAgents: SyntheticAgentInput[] = [
@@ -585,7 +552,10 @@ function getTiming(index: number, status: ListingStatus): ListingTiming {
   return { createdAt, updatedAt, publishedAt };
 }
 
-function getCoordinates(location: SeedLocationInput, index: number): {
+function getCoordinates(
+  location: SeedLocationInput,
+  index: number,
+): {
   lat: number | null;
   lng: number | null;
 } {
@@ -600,40 +570,223 @@ function getCoordinates(location: SeedLocationInput, index: number): {
   };
 }
 
-function getListingImageUseTags(template: ListingTemplate): string[] {
+type ListingImagePool = {
+  primary: string[];
+  gallery: string[];
+};
+
+const imagePathByFilename = new Map(
+  vhembePropertyImageManifest.map((image) => [
+    image.filename,
+    image.publicPath,
+  ]),
+);
+
+function resolveImagePath(filename: string): string {
+  const imagePath = imagePathByFilename.get(filename);
+  if (!imagePath) {
+    throw new Error(`Manifest image missing from seed pool: ${filename}`);
+  }
+
+  return imagePath;
+}
+
+function getListingImagePool(
+  template: ListingTemplate,
+  location: SeedLocationInput,
+): ListingImagePool {
   if (template.category === ListingCategory.LAND) {
-    return ["vacant-land"];
+    return {
+      primary: [
+        "vhembe-land-01.jpg",
+        "vhembe-land-02.jpg",
+        "vhembe-land-03.jpg",
+      ],
+      gallery: [
+        "vhembe-land-01.jpg",
+        "vhembe-land-02.jpg",
+        "vhembe-land-03.jpg",
+      ],
+    };
   }
 
   if (template.category === ListingCategory.FARM) {
-    return ["farm-smallholding"];
+    return {
+      primary: ["vhembe-land-05.jpg", "vhembe-land-04.jpg"],
+      gallery: [
+        "vhembe-land-05.jpg",
+        "vhembe-land-04.jpg",
+        "vhembe-land-01.jpg",
+      ],
+    };
   }
 
   if (template.category === ListingCategory.COMMERCIAL) {
     if (template.propertyType === "Warehouse") {
-      return ["warehouse"];
+      return {
+        primary: ["vhembe-industrial-01.jpg", "vhembe-industrial-02.jpg"],
+        gallery: [
+          "vhembe-industrial-01.jpg",
+          "vhembe-industrial-02.jpg",
+          "vhembe-commercial-05.jpg",
+        ],
+      };
     }
 
     if (template.propertyType === "Office") {
-      return ["office"];
+      return {
+        primary: [
+          "vhembe-commercial-01.jpg",
+          "vhembe-commercial-04.jpg",
+          "vhembe-commercial-05.jpg",
+        ],
+        gallery: [
+          "vhembe-commercial-01.jpg",
+          "vhembe-commercial-04.jpg",
+          "vhembe-commercial-05.jpg",
+        ],
+      };
     }
 
-    return ["retail"];
+    return {
+      primary: [
+        "vhembe-commercial-01.jpg",
+        "vhembe-commercial-04.jpg",
+        "vhembe-commercial-05.jpg",
+        "vhembe-industrial-01.jpg",
+      ],
+      gallery: [
+        "vhembe-commercial-01.jpg",
+        "vhembe-commercial-04.jpg",
+        "vhembe-commercial-05.jpg",
+        "vhembe-industrial-01.jpg",
+      ],
+    };
   }
 
   if (template.propertyType === "Townhouse") {
-    return ["townhouse", "rental-unit"];
+    const vuwaniTownhousePool =
+      location.town === "Vuwani"
+        ? [
+            "vhembe-townhouse-01.jpg",
+            "vhembe-townhouse-02.jpg",
+            "vhembe-residential-09.jpg",
+            "vhembe-townhouse-03.jpg",
+          ]
+        : [
+            "vhembe-townhouse-01.jpg",
+            "vhembe-townhouse-02.jpg",
+            "vhembe-townhouse-03.jpg",
+            "vhembe-residential-02.jpg",
+          ];
+
+    return {
+      primary: vuwaniTownhousePool,
+      gallery: vuwaniTownhousePool,
+    };
   }
 
   if (template.propertyType === "Apartment/Flat") {
-    return ["rental-unit", "townhouse"];
+    return {
+      primary: [
+        "vhembe-townhouse-01.jpg",
+        "vhembe-townhouse-02.jpg",
+        "vhembe-townhouse-03.jpg",
+        "vhembe-residential-02.jpg",
+        "vhembe-residential-04.jpg",
+        "vhembe-residential-09.jpg",
+      ],
+      gallery: [
+        "vhembe-townhouse-01.jpg",
+        "vhembe-townhouse-02.jpg",
+        "vhembe-townhouse-03.jpg",
+        "vhembe-residential-02.jpg",
+        "vhembe-residential-04.jpg",
+        "vhembe-residential-09.jpg",
+      ],
+    };
   }
 
   if (template.propertyType === "Garden Cottage") {
-    return ["garden-cottage", "residential-house"];
+    return {
+      primary: [
+        "vhembe-residential-01.jpg",
+        "vhembe-residential-03.jpg",
+        "vhembe-residential-06.jpg",
+        "vhembe-residential-07.jpg",
+        "vhembe-residential-08.jpg",
+        "vhembe-residential-10.jpg",
+        "vhembe-residential-12.jpg",
+      ],
+      gallery: [
+        "vhembe-residential-01.jpg",
+        "vhembe-residential-03.jpg",
+        "vhembe-residential-06.jpg",
+        "vhembe-residential-07.jpg",
+        "vhembe-residential-08.jpg",
+        "vhembe-residential-10.jpg",
+        "vhembe-residential-12.jpg",
+      ],
+    };
   }
 
-  return ["residential-house"];
+  if (location.town === "Vuwani") {
+    return {
+      primary: [
+        "vhembe-residential-09.jpg",
+        "vhembe-residential-10.jpg",
+        "vhembe-residential-07.jpg",
+      ],
+      gallery: [
+        "vhembe-residential-10.jpg",
+        "vhembe-residential-09.jpg",
+        "vhembe-residential-07.jpg",
+      ],
+    };
+  }
+
+  return {
+    primary: [
+      "vhembe-residential-01.jpg",
+      "vhembe-residential-02.jpg",
+      "vhembe-residential-03.jpg",
+      "vhembe-residential-04.jpg",
+      "vhembe-residential-05.jpg",
+      "vhembe-residential-06.jpg",
+      "vhembe-residential-07.jpg",
+      "vhembe-residential-08.jpg",
+      "vhembe-residential-09.jpg",
+      "vhembe-residential-10.jpg",
+      "vhembe-residential-12.jpg",
+    ],
+    gallery: [
+      "vhembe-residential-01.jpg",
+      "vhembe-residential-02.jpg",
+      "vhembe-residential-03.jpg",
+      "vhembe-residential-04.jpg",
+      "vhembe-residential-05.jpg",
+      "vhembe-residential-06.jpg",
+      "vhembe-residential-07.jpg",
+      "vhembe-residential-08.jpg",
+      "vhembe-residential-09.jpg",
+      "vhembe-residential-10.jpg",
+      "vhembe-residential-12.jpg",
+    ],
+  };
+}
+
+function getPrimaryStartIndex(
+  template: ListingTemplate,
+  index: number,
+): number {
+  if (
+    template.category === ListingCategory.COMMERCIAL ||
+    template.category === ListingCategory.FARM
+  ) {
+    return Math.floor(index / listingTemplates.length);
+  }
+
+  return index;
 }
 
 function getListingImagePaths(
@@ -641,32 +794,35 @@ function getListingImagePaths(
   location: SeedLocationInput,
   index: number,
 ): string[] {
-  const useTags = getListingImageUseTags(template);
-  const compatibleImages = vhembePropertyImageManifest.filter((image) =>
-    image.allowedListingUseTags.some((tag) => useTags.includes(tag)),
-  );
-  const municipalityImages = compatibleImages.filter(
-    (image) => image.intendedMunicipality === location.localMunicipality,
-  );
-  const sourceImages =
-    municipalityImages.length >= 3 ? municipalityImages : compatibleImages;
-
-  if (sourceImages.length < 3) {
+  const imagePool = getListingImagePool(template, location);
+  if (imagePool.gallery.length < 3) {
     throw new Error(
       `Expected at least three compatible images for ${template.propertyType}`,
     );
   }
 
-  const orderedImages = [...sourceImages].sort((left, right) =>
-    left.filename.localeCompare(right.filename),
-  );
-  const startIndex = index % orderedImages.length;
+  const primaryIndex =
+    getPrimaryStartIndex(template, index) % imagePool.primary.length;
+  const primaryFilename = imagePool.primary[primaryIndex];
+  const galleryPool =
+    template.propertyType === "Retail" &&
+    primaryFilename !== "vhembe-commercial-05.jpg"
+      ? imagePool.gallery.filter(
+          (filename) => filename !== "vhembe-commercial-05.jpg",
+        )
+      : imagePool.gallery;
+  const galleryFilenames = [primaryFilename];
+  let galleryIndex = index % galleryPool.length;
 
-  return Array.from({ length: 3 }, (_, imageOffset) => {
-    const image =
-      orderedImages[(startIndex + imageOffset) % orderedImages.length];
-    return image.publicPath;
-  });
+  while (galleryFilenames.length < 3) {
+    const galleryFilename = galleryPool[galleryIndex % galleryPool.length];
+    if (!galleryFilenames.includes(galleryFilename)) {
+      galleryFilenames.push(galleryFilename);
+    }
+    galleryIndex += 1;
+  }
+
+  return galleryFilenames.map(resolveImagePath);
 }
 
 function getPrice(template: ListingTemplate, index: number): number {
@@ -750,14 +906,15 @@ function getLocationMetadata(location: {
       !location.subArea,
   );
   const canonicalName =
-    location.subArea || phaseOneLocation?.area || location.area || location.town;
+    location.subArea ||
+    phaseOneLocation?.area ||
+    location.area ||
+    location.town;
   const isMakondeDeferred = location.subArea === "Makonde";
 
   return {
-    locationType:
-      phaseOneLocation?.type ?? defaultLocationType(location),
-    locationScope:
-      phaseOneLocation?.scope ?? LocationScope.PRODUCT_DEFINED,
+    locationType: phaseOneLocation?.type ?? defaultLocationType(location),
+    locationScope: phaseOneLocation?.scope ?? LocationScope.PRODUCT_DEFINED,
     canonicalName,
     canonicalSlug: toSlug(canonicalName),
     municipalityCode: getMunicipalityCode(location.localMunicipality),
@@ -1082,7 +1239,9 @@ async function main() {
     .toLowerCase();
   const seedAgentPassword = (process.env.SEED_AGENT_PASSWORD || "").trim();
   const primarySyntheticAgent = syntheticAgents[0];
-  const primarySyntheticAgentId = createdAgents.get(primarySyntheticAgent.key)?.id;
+  const primarySyntheticAgentId = createdAgents.get(
+    primarySyntheticAgent.key,
+  )?.id;
 
   if (
     primarySyntheticAgentId &&
@@ -1115,13 +1274,16 @@ async function main() {
           : listingTemplates[index % listingTemplates.length];
     const location = seedLocations[index % seedLocations.length];
     const subAreas = subAreasByLocationKey[location.key] ?? [];
-    const subArea = subAreas.length > 0 ? subAreas[index % subAreas.length] : null;
+    const subArea =
+      subAreas.length > 0 ? subAreas[index % subAreas.length] : null;
     const baseLocationId = baseLocationIds.get(location.key) as string;
     const locationId = subArea
       ? await getOrCreateSubAreaLocationId(location, subArea, baseLocationId)
       : baseLocationId;
     const timing = getTiming(index, status);
-    const agent = createdAgents.get(syntheticAgents[index % syntheticAgents.length].key);
+    const agent = createdAgents.get(
+      syntheticAgents[index % syntheticAgents.length].key,
+    );
 
     if (!agent) {
       throw new Error(`Synthetic agent missing for listing index ${index}`);
@@ -1146,9 +1308,13 @@ async function main() {
         bathrooms: template.bathrooms,
         parking: template.parking,
         erfSize:
-          template.erfSize === null ? null : template.erfSize + (index % 4) * 35,
+          template.erfSize === null
+            ? null
+            : template.erfSize + (index % 4) * 35,
         floorSize:
-          template.floorSize === null ? null : template.floorSize + (index % 4) * 6,
+          template.floorSize === null
+            ? null
+            : template.floorSize + (index % 4) * 6,
         addressText: `${12 + index} ${location.area} Demo Street, ${location.town}`,
         lat: coordinates.lat,
         lng: coordinates.lng,

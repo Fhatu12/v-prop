@@ -5,6 +5,7 @@ import { ListingStatus } from "@prisma/client";
 import { uiButtonSecondaryClass, uiSectionCardClass } from "@/components/ui";
 import { toDisplayImageUrl } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { getVhembePropertyImageAlt } from "@/lib/vhembe-property-images";
 
 type PageProps = {
   searchParams?:
@@ -165,6 +166,10 @@ export default async function AdminReviewQueuePage({
                   listing.listingImages[0]?.url,
                   listing.category,
                 );
+                const listingImageAlt = getVhembePropertyImageAlt(
+                  listingImageSrc,
+                  `${listing.propertyType} listing preview`,
+                );
 
                 return (
                   <tr
@@ -175,7 +180,7 @@ export default async function AdminReviewQueuePage({
                       <div className="relative h-14 w-20 overflow-hidden rounded-lg border border-[color:var(--border)]">
                         <Image
                           src={listingImageSrc}
-                          alt={listing.title}
+                          alt={listingImageAlt}
                           fill
                           unoptimized={listingImageSrc.endsWith(".svg")}
                           sizes="80px"
