@@ -1496,6 +1496,7 @@ export async function runDestructiveSeed() {
   await prisma.agentSession.deleteMany();
   await prisma.agentUser.deleteMany();
   await prisma.lead.deleteMany();
+  await prisma.auditLog.deleteMany();
   await prisma.listingImage.deleteMany();
   await prisma.listing.deleteMany();
   await prisma.development.deleteMany();

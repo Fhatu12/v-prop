@@ -1,14 +1,32 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { buildPreviewRefreshPlan } from "../prisma/preview-refresh";
+import { PrismaClient } from "@prisma/client";
+import {
+  buildPreviewRefreshPlan,
+  closePreviewRefreshClient,
+  runPreviewRefresh,
+} from "../prisma/preview-refresh";
 import {
   assertDestructiveSeedAllowed,
   assertPreviewRefreshApplyAllowed,
   assertPreviewRefreshEnvironmentAllowed,
+  getDatabaseTargetInfo,
 } from "../prisma/seed-safety";
 import { buildSyntheticBaselineSnapshot } from "../prisma/synthetic-baseline";
 
+const loadEnvFile = (
+  process as NodeJS.Process & { loadEnvFile?: (path?: string) => void }
+).loadEnvFile;
+
+if (!process.env.DATABASE_URL && existsSync(".env.local")) {
+  loadEnvFile?.(".env.local");
+}
+
+const prisma = new PrismaClient();
 const legacySeedPrefix = "/images" + "/" + "seed/";
+
+type PreviewRefreshState = Parameters<typeof buildPreviewRefreshPlan>[1];
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -30,8 +48,205 @@ function expectThrows(fn: () => void, pattern: RegExp, message: string) {
   throw new Error(`${message}: expected function to throw`);
 }
 
+async function expectRejects(
+  fn: () => Promise<unknown>,
+  pattern: RegExp,
+  message: string,
+) {
+  try {
+    await fn();
+  } catch (error) {
+    assert(
+      pattern.test(String(error)),
+      `${message}: unexpected error ${String(error)}`,
+    );
+    return;
+  }
+
+  throw new Error(`${message}: expected promise to reject`);
+}
+
+function assertLocalMutationTarget() {
+  const target = getDatabaseTargetInfo(process.env.DATABASE_URL);
+  assert(target.isLocalHost, "preview-refresh tests require a local database host");
+}
+
+function runCommand(
+  command: string,
+  args: string[],
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  execFileSync(command, args, {
+    cwd: process.cwd(),
+    env,
+    stdio: "pipe",
+    encoding: "utf8",
+  });
+}
+
+async function loadPreviewRefreshState(): Promise<PreviewRefreshState> {
+  const [
+    agents,
+    locations,
+    listings,
+    developments,
+    subscriptionPlans,
+    auditLogCount,
+    leadCount,
+  ] = await Promise.all([
+    prisma.agent.findMany({
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        phone: true,
+        agencyName: true,
+        avatarUrl: true,
+        ppraVerifiedAt: true,
+      },
+      orderBy: {
+        email: "asc",
+      },
+    }),
+    prisma.location.findMany({
+      select: {
+        id: true,
+        province: true,
+        district: true,
+        localMunicipality: true,
+        town: true,
+        area: true,
+        subArea: true,
+        locationType: true,
+        locationScope: true,
+        canonicalName: true,
+        canonicalSlug: true,
+        parentId: true,
+        municipalityCode: true,
+        districtCode: true,
+        sourceLabel: true,
+        deferredReason: true,
+        legacySlugs: true,
+        isCanonical: true,
+        isSelectable: true,
+        isBrowseLanding: true,
+        aliases: {
+          select: {
+            name: true,
+            slug: true,
+            kind: true,
+          },
+          orderBy: [{ kind: "asc" }, { slug: "asc" }],
+        },
+      },
+    }),
+    prisma.listing.findMany({
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        price: true,
+        saleType: true,
+        category: true,
+        propertyType: true,
+        bedrooms: true,
+        bathrooms: true,
+        parking: true,
+        erfSize: true,
+        floorSize: true,
+        addressText: true,
+        lat: true,
+        lng: true,
+        images: true,
+        featured: true,
+        publishedAt: true,
+        status: true,
+        reviewNote: true,
+        reviewedAt: true,
+        reviewedBy: true,
+        createdAt: true,
+        updatedAt: true,
+        agent: {
+          select: {
+            email: true,
+          },
+        },
+        location: {
+          select: {
+            province: true,
+            district: true,
+            localMunicipality: true,
+            town: true,
+            area: true,
+            subArea: true,
+          },
+        },
+        listingImages: {
+          select: {
+            id: true,
+            url: true,
+            sortOrder: true,
+          },
+          orderBy: {
+            sortOrder: "asc",
+          },
+        },
+      },
+    }),
+    prisma.development.findMany({
+      select: {
+        id: true,
+        name: true,
+        town: true,
+        area: true,
+        description: true,
+        priceFrom: true,
+      },
+    }),
+    prisma.subscriptionPlan
+      .findMany({
+        select: {
+          id: true,
+          tier: true,
+          name: true,
+          priceCents: true,
+          stripePriceId: true,
+          _count: {
+            select: {
+              subscriptions: true,
+            },
+          },
+        },
+      })
+      .then((rows) =>
+        rows.map((plan) => ({
+          id: plan.id,
+          tier: plan.tier,
+          name: plan.name,
+          priceCents: plan.priceCents,
+          stripePriceId: plan.stripePriceId,
+          subscriptionCount: plan._count.subscriptions,
+        })),
+      ),
+    prisma.auditLog.count(),
+    prisma.lead.count(),
+  ]);
+
+  return {
+    agents,
+    locations,
+    listings,
+    developments,
+    subscriptionPlans,
+    auditLogCount,
+    leadCount,
+  };
+}
+
 function makeStateFromSnapshot() {
-  const snapshot = buildSyntheticBaselineSnapshot(new Date("2026-07-07T10:00:00.000Z"));
+  const snapshot = buildSyntheticBaselineSnapshot(
+    new Date("2026-07-07T10:00:00.000Z"),
+  );
   const agents = snapshot.agents.map((agent, index) => ({
     id: `agent-${index + 1}`,
     email: agent.email,
@@ -71,11 +286,16 @@ function makeStateFromSnapshot() {
       kind: alias.kind,
     })),
   }));
-  const locationIdByKey = new Map(snapshot.locations.map((location, index) => [location.key, `location-${index + 1}`]));
+  const locationIdByKey = new Map(
+    snapshot.locations.map((location, index) => [
+      location.key,
+      `location-${index + 1}`,
+    ]),
+  );
   locations.forEach((location, index) => {
     const snapshotLocation = snapshot.locations[index];
     location.parentId = snapshotLocation.parentKey
-      ? locationIdByKey.get(snapshotLocation.parentKey) ?? null
+      ? (locationIdByKey.get(snapshotLocation.parentKey) ?? null)
       : null;
   });
   const listings = snapshot.listings.map((listing, index) => ({
@@ -106,7 +326,8 @@ function makeStateFromSnapshot() {
     agent: {
       email: listing.agentEmail,
     },
-    location: snapshot.locations.find((location) => location.key === listing.locationKey)!,
+    location:
+      snapshot.locations.find((location) => location.key === listing.locationKey)!,
     listingImages: listing.images.map((url, imageIndex) => ({
       id: `image-${index + 1}-${imageIndex + 1}`,
       url,
@@ -216,7 +437,323 @@ function makeStateFromSnapshot() {
   };
 }
 
-function main() {
+async function createManualFixture() {
+  assertLocalMutationTarget();
+
+  const agent = await prisma.agent.create({
+    data: {
+      name: "QA Preserve Agent",
+      phone: "+27 82 000 9999",
+      email: "qa-preview-agent@example.com",
+      agencyName: "QA Preserve Realty",
+      avatarUrl: null,
+    },
+    select: {
+      id: true,
+      email: true,
+    },
+  });
+  const location = await prisma.location.create({
+    data: {
+      province: "Limpopo",
+      district: "Vhembe",
+      localMunicipality: "Musina",
+      town: "QA Junction",
+      area: "Manual Preserve Area",
+      subArea: null,
+      locationType: "LOCALITY",
+      locationScope: "PRODUCT_DEFINED",
+      canonicalName: "QA Junction",
+      canonicalSlug: "qa-junction",
+      sourceLabel: "QA manual fixture",
+      isCanonical: false,
+      isSelectable: false,
+      isBrowseLanding: false,
+    },
+    select: {
+      id: true,
+    },
+  });
+  const agentUser = await prisma.agentUser.create({
+    data: {
+      email: "qa-preview-user@example.com",
+      passwordHash: "qa-manual-password-hash",
+      agentId: agent.id,
+      lastLoginAt: new Date("2026-07-07T08:00:00.000Z"),
+    },
+    select: {
+      id: true,
+    },
+  });
+  const session = await prisma.agentSession.create({
+    data: {
+      token: "qa-manual-session-token",
+      userId: agentUser.id,
+      expiresAt: new Date("2026-08-01T00:00:00.000Z"),
+    },
+    select: {
+      id: true,
+    },
+  });
+  const listing = await prisma.listing.create({
+    data: {
+      title: "Manual QA draft listing",
+      description:
+        "Manual fixture listing that must survive preview refresh unchanged.",
+      price: 1234567,
+      saleType: "FOR_SALE",
+      category: "RESIDENTIAL",
+      propertyType: "House",
+      bedrooms: 4,
+      bathrooms: 2,
+      parking: 2,
+      erfSize: 600,
+      floorSize: 240,
+      addressText: "77 Manual Preserve Road, QA Junction",
+      images: ["/manual/fixture-image.jpg"],
+      featured: false,
+      publishedAt: null,
+      status: "DRAFT",
+      locationId: location.id,
+      agentId: agent.id,
+      listingImages: {
+        create: [{ url: "/manual/fixture-image.jpg", sortOrder: 0 }],
+      },
+    },
+    select: {
+      id: true,
+    },
+  });
+  const lead = await prisma.lead.create({
+    data: {
+      listingId: listing.id,
+      name: "QA Lead",
+      phone: "+27 83 000 1111",
+      email: "qa.lead@example.com",
+      message: "Preserve this lead during preview refresh.",
+    },
+    select: {
+      id: true,
+    },
+  });
+  const auditLog = await prisma.auditLog.create({
+    data: {
+      actorType: "AGENT",
+      actorId: agent.id,
+      actorEmail: agent.email,
+      action: "LISTING_CREATE",
+      entityType: "LISTING",
+      entityId: listing.id,
+      summary: "QA manual fixture listing creation",
+      metadata: { fixture: true, scope: "qa-preview-refresh" },
+      ip: "127.0.0.1",
+    },
+    select: {
+      id: true,
+    },
+  });
+  const basicPlan = await prisma.subscriptionPlan.findUniqueOrThrow({
+    where: {
+      tier: "BASIC",
+    },
+    select: {
+      id: true,
+    },
+  });
+  const subscription = await prisma.subscription.create({
+    data: {
+      agentId: agent.id,
+      planId: basicPlan.id,
+      stripeCustomerId: "qa_cus_manual_preview",
+      stripeSubscriptionId: "qa_sub_manual_preview",
+      status: "ACTIVE",
+      currentPeriodStart: new Date("2026-07-01T00:00:00.000Z"),
+      currentPeriodEnd: new Date("2026-08-01T00:00:00.000Z"),
+    },
+    select: {
+      id: true,
+    },
+  });
+  const paymentEvent = await prisma.paymentEvent.create({
+    data: {
+      stripeEventId: "qa_evt_manual_preview",
+      eventType: "invoice.payment_succeeded",
+      payload: { fixture: true },
+      processed: true,
+      subscriptionId: subscription.id,
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  return {
+    agentId: agent.id,
+    locationId: location.id,
+    listingId: listing.id,
+    agentUserId: agentUser.id,
+    sessionId: session.id,
+    leadId: lead.id,
+    auditLogId: auditLog.id,
+    subscriptionId: subscription.id,
+    paymentEventId: paymentEvent.id,
+  };
+}
+
+async function queryManualFixtureSnapshot() {
+  const agent = await prisma.agent.findUniqueOrThrow({
+    where: {
+      email: "qa-preview-agent@example.com",
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      agencyName: true,
+    },
+  });
+  const location = await prisma.location.findFirstOrThrow({
+    where: {
+      town: "QA Junction",
+      area: "Manual Preserve Area",
+    },
+    select: {
+      id: true,
+      town: true,
+      area: true,
+      sourceLabel: true,
+    },
+  });
+  const listing = await prisma.listing.findFirstOrThrow({
+    where: {
+      title: "Manual QA draft listing",
+    },
+    select: {
+      id: true,
+      title: true,
+      addressText: true,
+      status: true,
+      price: true,
+      locationId: true,
+      agentId: true,
+      listingImages: {
+        select: {
+          url: true,
+          sortOrder: true,
+        },
+        orderBy: {
+          sortOrder: "asc",
+        },
+      },
+    },
+  });
+  const agentUser = await prisma.agentUser.findUniqueOrThrow({
+    where: {
+      email: "qa-preview-user@example.com",
+    },
+    select: {
+      id: true,
+      agentId: true,
+      email: true,
+    },
+  });
+  const session = await prisma.agentSession.findUniqueOrThrow({
+    where: {
+      token: "qa-manual-session-token",
+    },
+    select: {
+      id: true,
+      userId: true,
+      expiresAt: true,
+    },
+  });
+  const subscription = await prisma.subscription.findUniqueOrThrow({
+    where: {
+      agentId: agent.id,
+    },
+    select: {
+      id: true,
+      status: true,
+      plan: {
+        select: {
+          tier: true,
+          name: true,
+          priceCents: true,
+          stripePriceId: true,
+        },
+      },
+    },
+  });
+  const payment = await prisma.paymentEvent.findUniqueOrThrow({
+    where: {
+      stripeEventId: "qa_evt_manual_preview",
+    },
+    select: {
+      id: true,
+      eventType: true,
+      processed: true,
+      subscriptionId: true,
+    },
+  });
+  const lead = await prisma.lead.findFirstOrThrow({
+    where: {
+      email: "qa.lead@example.com",
+    },
+    select: {
+      id: true,
+      listingId: true,
+      message: true,
+    },
+  });
+  const audit = await prisma.auditLog.findFirstOrThrow({
+    where: {
+      summary: "QA manual fixture listing creation",
+    },
+    select: {
+      id: true,
+      action: true,
+      entityId: true,
+      actorType: true,
+    },
+  });
+
+  return {
+    agent,
+    location,
+    listing,
+    agentUser,
+    session,
+    subscription,
+    payment,
+    lead,
+    audit,
+  };
+}
+
+function assertNoBroadDestructiveOperations() {
+  const previewRefreshSource = readFileSync(
+    path.join(process.cwd(), "prisma", "preview-refresh.ts"),
+    "utf8",
+  );
+  const forbiddenPatterns = [
+    /\.deleteMany\(\s*\)/,
+    /\.deleteMany\(\s*\{\s*\}\s*\)/,
+    /\.deleteMany\(\s*\{\s*where\s*:\s*\{\s*\}\s*\}\s*\)/,
+    /\$executeRaw(?:Unsafe)?[\s\S]{0,200}\bTRUNCATE\b/i,
+    /\$queryRaw(?:Unsafe)?[\s\S]{0,200}\bTRUNCATE\b/i,
+    /\$executeRaw(?:Unsafe)?[\s\S]{0,200}\bDELETE\s+FROM\b(?![\s\S]{0,200}\bWHERE\b)/i,
+    /\$queryRaw(?:Unsafe)?[\s\S]{0,200}\bDELETE\s+FROM\b(?![\s\S]{0,200}\bWHERE\b)/i,
+  ];
+
+  forbiddenPatterns.forEach((pattern) => {
+    assert(
+      !pattern.test(previewRefreshSource),
+      `preview refresh path must not contain an unscoped destructive operation matching ${pattern}`,
+    );
+  });
+}
+
+async function runUnitPlanningChecks() {
   expectThrows(
     () =>
       assertDestructiveSeedAllowed({
@@ -254,11 +791,26 @@ function main() {
     issues: [],
   });
   assert(pristinePlan.ok, "expected exact synthetic baseline state to be safe");
-  assert(pristinePlan.counts.agents.create === 0, "no synthetic agents should be created");
-  assert(pristinePlan.counts.locations.create === 0, "no synthetic locations should be created");
-  assert(pristinePlan.counts.listings.create === 0, "no synthetic listings should be created");
-  assert(pristinePlan.counts.listings.update === 0, "no synthetic listings should be updated");
-  assert(pristinePlan.counts.listings.preserve >= 51, "manual and synthetic listings should be preserved");
+  assert(
+    pristinePlan.counts.agents.create === 0,
+    "no synthetic agents should be created",
+  );
+  assert(
+    pristinePlan.counts.locations.create === 0,
+    "no synthetic locations should be created",
+  );
+  assert(
+    pristinePlan.counts.listings.create === 0,
+    "no synthetic listings should be created",
+  );
+  assert(
+    pristinePlan.counts.listings.update === 0,
+    "no synthetic listings should be updated",
+  );
+  assert(
+    pristinePlan.counts.listings.preserve >= 51,
+    "manual and synthetic listings should be preserved",
+  );
 
   const legacyImagePlanState = makeStateFromSnapshot().state;
   legacyImagePlanState.listings[0] = {
@@ -278,10 +830,22 @@ function main() {
     ok: true,
     issues: [],
   });
-  assert(legacyImagePlan.ok, "legacy image rows on synthetic listings should still be refreshable");
-  assert(legacyImagePlan.counts.listings.update === 1, "legacy synthetic listing should be updated");
-  assert(legacyImagePlan.counts.listingImages.delete === 3, "legacy synthetic listing images should be replaced");
-  assert(legacyImagePlan.counts.listingImages.create >= 3, "replacement listing images should be planned");
+  assert(
+    legacyImagePlan.ok,
+    "legacy image rows on synthetic listings should still be refreshable",
+  );
+  assert(
+    legacyImagePlan.counts.listings.update === 1,
+    "legacy synthetic listing should be updated",
+  );
+  assert(
+    legacyImagePlan.counts.listingImages.delete === 3,
+    "legacy synthetic listing images should be replaced",
+  );
+  assert(
+    legacyImagePlan.counts.listingImages.create >= 3,
+    "replacement listing images should be planned",
+  );
 
   const missingSchemaPlan = buildPreviewRefreshPlan(snapshot, state, {
     ok: false,
@@ -296,20 +860,259 @@ function main() {
     addressText: "999 Synthetic Way",
     title: "Synthetic Demo: unexpected listing",
   });
-  const ambiguousListingPlan = buildPreviewRefreshPlan(snapshot, ambiguousListingState, {
+  const ambiguousListingPlan = buildPreviewRefreshPlan(
+    snapshot,
+    ambiguousListingState,
+    {
+      ok: true,
+      issues: [],
+    },
+  );
+  assert(!ambiguousListingPlan.ok, "unknown synthetic-marker listings must abort");
+
+  const mismatchedAgentState = makeStateFromSnapshot().state;
+  mismatchedAgentState.listings[0] = {
+    ...mismatchedAgentState.listings[0],
+    agent: {
+      email: "preview.agent@example.com",
+    },
+  } as (typeof mismatchedAgentState.listings)[number];
+  const mismatchedAgentPlan = buildPreviewRefreshPlan(snapshot, mismatchedAgentState, {
     ok: true,
     issues: [],
   });
-  assert(!ambiguousListingPlan.ok, "unknown synthetic-marker listings must abort");
+  assert(
+    !mismatchedAgentPlan.ok,
+    "synthetic listing with mismatched agent must abort",
+  );
 
-  const previewRefreshSource = readFileSync(
-    path.join(process.cwd(), "prisma", "preview-refresh.ts"),
-    "utf8",
+  const locationCollisionState = makeStateFromSnapshot().state;
+  locationCollisionState.locations.push({
+    ...locationCollisionState.locations[0],
+    id: "duplicate-location",
+  });
+  const locationCollisionPlan = buildPreviewRefreshPlan(
+    snapshot,
+    locationCollisionState,
+    {
+      ok: true,
+      issues: [],
+    },
+  );
+  assert(!locationCollisionPlan.ok, "canonical location tuple collision must abort");
+
+  const subscriptionConflictState = makeStateFromSnapshot().state;
+  subscriptionConflictState.subscriptionPlans[0] = {
+    ...subscriptionConflictState.subscriptionPlans[0],
+    name: "Conflict Basic",
+    subscriptionCount: 1,
+  };
+  const subscriptionConflictPlan = buildPreviewRefreshPlan(
+    snapshot,
+    subscriptionConflictState,
+    {
+      ok: true,
+      issues: [],
+    },
   );
   assert(
-    !/\.deleteMany\(\)/.test(previewRefreshSource),
-    "preview refresh path must not use broad unscoped deleteMany() calls",
+    !subscriptionConflictPlan.ok,
+    "referenced subscription plan conflict must abort",
   );
+
+  const wrongLocationState = makeStateFromSnapshot().state;
+  wrongLocationState.listings[0] = {
+    ...wrongLocationState.listings[0],
+    location: wrongLocationState.locations.find(
+      (location) => location.id === "location-manual",
+    )!,
+  } as (typeof wrongLocationState.listings)[number];
+  const wrongLocationPlan = buildPreviewRefreshPlan(snapshot, wrongLocationState, {
+    ok: true,
+    issues: [],
+  });
+  assert(
+    !wrongLocationPlan.ok,
+    "synthetic listing with wrong location tuple must abort",
+  );
+  assert(
+    wrongLocationPlan.unknownRows.some((row) => row.includes("location tuple")),
+    "wrong-location abort must identify the location tuple classification reason",
+  );
+
+  assertNoBroadDestructiveOperations();
 }
 
-main();
+async function runIntegrationChecks() {
+  assertLocalMutationTarget();
+
+  runCommand("npm", ["run", "prisma:seed"]);
+  await createManualFixture();
+
+  const expected = buildSyntheticBaselineSnapshot();
+  const syntheticListing = await prisma.listing.findFirstOrThrow({
+    where: {
+      title: {
+        startsWith: "Synthetic Demo:",
+      },
+    },
+    select: {
+      id: true,
+      addressText: true,
+      locationId: true,
+    },
+  });
+  const manualLocation = await prisma.location.findFirstOrThrow({
+    where: {
+      town: "QA Junction",
+      area: "Manual Preserve Area",
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  await prisma.listing.update({
+    where: {
+      id: syntheticListing.id,
+    },
+    data: {
+      locationId: manualLocation.id,
+    },
+  });
+
+  const wrongLocationState = await loadPreviewRefreshState();
+  const wrongLocationPlan = buildPreviewRefreshPlan(expected, wrongLocationState, {
+    ok: true,
+    issues: [],
+  });
+  assert(
+    !wrongLocationPlan.ok,
+    "live wrong-location fixture must mark preview refresh unsafe",
+  );
+  assert(
+    wrongLocationPlan.unknownRows.some((row) => row.includes("location tuple")),
+    "live wrong-location fixture must report the location tuple reason",
+  );
+
+  const locationIdBeforeBlockedApply = (
+    await prisma.listing.findUniqueOrThrow({
+      where: {
+        id: syntheticListing.id,
+      },
+      select: {
+        locationId: true,
+      },
+    })
+  ).locationId;
+
+  process.env.PRISMA_PREVIEW_REFRESH_CONFIRM =
+    "REFRESH_VHEMBE_PREVIEW_SYNTHETIC_DATA";
+  await expectRejects(
+    () => runPreviewRefresh({ apply: true }),
+    /could not be classified safely/i,
+    "wrong-location apply must be blocked",
+  );
+
+  const locationIdAfterBlockedApply = (
+    await prisma.listing.findUniqueOrThrow({
+      where: {
+        id: syntheticListing.id,
+      },
+      select: {
+        locationId: true,
+      },
+    })
+  ).locationId;
+  assert(
+    locationIdBeforeBlockedApply === locationIdAfterBlockedApply &&
+      locationIdAfterBlockedApply === manualLocation.id,
+    "blocked apply must leave the manual location relationship unchanged",
+  );
+
+  runCommand("npm", ["run", "prisma:seed"]);
+  await createManualFixture();
+
+  const initialFixtureSnapshot = await queryManualFixtureSnapshot();
+  const initialRefresh = await runPreviewRefresh({ apply: false });
+  assert(
+    initialRefresh.safeForPreviewRefresh,
+    "manual fixture should still be safe for preview refresh",
+  );
+  assert(
+    initialRefresh.inspection.auditLogCount === 1,
+    "preview refresh inspection must preserve manual AuditLog rows",
+  );
+  assert(
+    initialRefresh.inspection.leadCount === 1,
+    "preview refresh inspection must preserve manual Lead rows",
+  );
+
+  await runPreviewRefresh({ apply: true });
+  await runPreviewRefresh({ apply: true });
+  const postApplySnapshot = await queryManualFixtureSnapshot();
+  assert(
+    JSON.stringify(initialFixtureSnapshot) === JSON.stringify(postApplySnapshot),
+    "manual fixture rows must remain unchanged across repeated applies",
+  );
+
+  const basicPlan = await prisma.subscriptionPlan.findUniqueOrThrow({
+    where: {
+      tier: "BASIC",
+    },
+    select: {
+      id: true,
+      name: true,
+      priceCents: true,
+      stripePriceId: true,
+    },
+  });
+  await prisma.subscriptionPlan.update({
+    where: {
+      id: basicPlan.id,
+    },
+    data: {
+      name: "Conflict Basic",
+    },
+  });
+  const conflictRefresh = await runPreviewRefresh({ apply: false });
+  assert(
+    !conflictRefresh.safeForPreviewRefresh,
+    "referenced subscription plan conflict must block refresh on the live fixture",
+  );
+
+  runCommand("npm", ["run", "prisma:seed"]);
+  const [auditLogCount, leadCount, locationCount, listingCount, listingImageCount] =
+    await Promise.all([
+      prisma.auditLog.count(),
+      prisma.lead.count(),
+      prisma.location.count(),
+      prisma.listing.count(),
+      prisma.listingImage.count(),
+    ]);
+  assert(auditLogCount === 0, "local destructive seed must clear AuditLog rows");
+  assert(leadCount === 0, "local destructive seed must clear Lead rows");
+  assert(locationCount === 52, "local destructive seed must restore 52 locations");
+  assert(listingCount === 50, "local destructive seed must restore 50 listings");
+  assert(
+    listingImageCount === 150,
+    "local destructive seed must restore 150 listing images",
+  );
+
+  runCommand("npm", ["run", "verify:listing-images"]);
+}
+
+async function main() {
+  try {
+    await runUnitPlanningChecks();
+    await runIntegrationChecks();
+  } finally {
+    await closePreviewRefreshClient();
+    await prisma.$disconnect();
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

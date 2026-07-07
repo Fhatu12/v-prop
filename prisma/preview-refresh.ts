@@ -158,6 +158,13 @@ export type PreviewRefreshPlan = {
   existingDevelopmentIdByName: Map<string, string>;
 };
 
+type ListingOwnershipCheck =
+  | { owned: true }
+  | {
+      owned: false;
+      reason: "title-mismatch" | "agent-mismatch" | "location-mismatch";
+    };
+
 function makeCounts(): PreviewRefreshCounts {
   return {
     agents: { create: 0, update: 0, preserve: 0, delete: 0 },
@@ -225,6 +232,34 @@ function getListingImageFallback(listing: CurrentListing) {
   }
 
   return listing.images.filter((value): value is string => typeof value === "string");
+}
+
+function checkListingOwnership(
+  listing: CurrentListing,
+  expected: SyntheticBaselineListing,
+): ListingOwnershipCheck {
+  if (listing.title !== expected.title) {
+    return {
+      owned: false,
+      reason: "title-mismatch",
+    };
+  }
+
+  if (listing.agent.email !== expected.agentEmail) {
+    return {
+      owned: false,
+      reason: "agent-mismatch",
+    };
+  }
+
+  if (getLocationKey(listing.location) !== expected.locationKey) {
+    return {
+      owned: false,
+      reason: "location-mismatch",
+    };
+  }
+
+  return { owned: true };
 }
 
 function sameListing(listing: CurrentListing, expected: SyntheticBaselineListing) {
@@ -625,12 +660,16 @@ export function buildPreviewRefreshPlan(
         continue;
       }
 
-      if (
-        listing.title !== expectedListing.title ||
-        listing.agent.email !== expectedListing.agentEmail
-      ) {
+      const ownershipCheck = checkListingOwnership(listing, expectedListing);
+      if (!ownershipCheck.owned) {
+        const reasonLabel =
+          ownershipCheck.reason === "title-mismatch"
+            ? "title"
+            : ownershipCheck.reason === "agent-mismatch"
+              ? "agent"
+              : "location tuple";
         unknownRows.push(
-          `Ambiguous synthetic listing fingerprint for ${listing.addressText}; title or agent does not match the deterministic baseline.`,
+          `Ambiguous synthetic listing fingerprint for ${listing.addressText}; ${reasonLabel} does not match the deterministic baseline.`,
         );
         continue;
       }

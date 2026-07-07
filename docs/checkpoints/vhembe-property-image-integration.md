@@ -236,6 +236,7 @@ Ownership boundary:
 Operational split:
 
 - `npm run prisma:seed` remains the destructive local reset path for authorised local PostgreSQL use only.
+- The destructive local reset clears synthetic `AuditLog` rows as part of restoring the complete accepted local deterministic baseline.
 - The destructive seed now refuses production-classified environments and non-local database hosts unless `ALLOW_NON_LOCAL_DESTRUCTIVE_SEED=ALLOW_NON_LOCAL_DESTRUCTIVE_SEED` is set explicitly for an exceptional authorised reset.
 - `npm run prisma:preview-refresh:dry-run` is the default inspection path and performs no writes.
 - `npm run prisma:preview-refresh:apply` requires both `--apply` through the script and `PRISMA_PREVIEW_REFRESH_CONFIRM=REFRESH_VHEMBE_PREVIEW_SYNTHETIC_DATA`.
@@ -246,15 +247,29 @@ Refresh behaviour:
 
 - Synthetic agents are created or updated only within the reserved deterministic set.
 - Synthetic listings refresh their scalar fields and replace legacy listing-image rows only for owned synthetic listings.
+- Listing ownership requires the deterministic demo address, deterministic title, expected synthetic agent, and expected canonical location tuple before a row may be refreshed.
+- A deterministic synthetic listing linked to the wrong location tuple is treated as unsafe and causes an abort instead of a repair update.
 - Unknown/manual listings, unknown/manual locations, non-synthetic agents, AgentUsers, AuditLog rows, leads, payment events, subscriptions, and sessions are preserved untouched.
 - The inspection command reports synthetic versus preserved listing and agent counts, canonical location count, listing-image prefix distribution, listings without images, orphan counts, AuditLog count, and whether the database is safe for preview refresh.
 
 Runbook and validation:
 
+- A full logical backup is required before any hosted preview mutation.
+- Apply hierarchy migration `20260701110000_vhembe_location_hierarchy` before any preview refresh attempt.
+- `npm run prisma:preview-refresh:dry-run` must be executed and reviewed before any apply attempt.
 - Added `npm run prisma:preview-refresh:dry-run`.
 - Added `npm run prisma:preview-refresh:apply`.
 - Added `npm run prisma:preview-refresh:inspect`.
 - Added `npm run test:preview-refresh`.
+- Apply requires the exact confirmation value `PRISMA_PREVIEW_REFRESH_CONFIRM=REFRESH_VHEMBE_PREVIEW_SYNTHETIC_DATA`.
+- Preserved manual and unknown rows must not be deleted.
+- Abort conditions include missing hierarchy schema, missing `LocationAlias`, synthetic-domain identity mismatches, deterministic listing location mismatches, canonical location tuple collisions, and referenced `SubscriptionPlan` conflicts.
+- Expected synthetic baseline after a successful refresh remains `52` canonical locations, `50` synthetic listings, and `150` synthetic listing-image rows.
+- Post-refresh inspection must confirm the synthetic/preserved listing and agent counts, image path-prefix distribution, listings without images, orphan counts, `AuditLog` count, and preview-refresh safety verdict.
+- Post-refresh validation should include the existing Vhembe location, listing-image, search-control-label, lead-enquiry, and admin-leads verifiers on the isolated target environment.
+- Rollback boundary: restore only to an approved isolated database from a separately captured logical backup; do not assume provider-native snapshots or point-in-time recovery are available.
+- Hosted execution requires separate Product Owner and DevOps approval.
+- This corrective local pass does not authorise hosted execution.
 - Local validation confirmed a fresh deterministic PostgreSQL seed produces a no-op preview-refresh dry run and a no-op apply when the confirmation variable is present.
-- Local inspection after validation reported `50` synthetic listings, `52` canonical locations, `150` listing images, zero listings without images, zero orphaned listing images, zero orphaned listing-location relationships, zero leads, and zero AuditLog rows.
+- Local inspection after validation reported `50` synthetic listings, `52` canonical locations, `150` listing images, zero listings without images, zero orphaned listing images, zero orphaned listing-location relationships, zero leads, and zero AuditLog rows on the clean reset baseline.
 - The existing middleware deprecation warning remains non-blocking during build.
