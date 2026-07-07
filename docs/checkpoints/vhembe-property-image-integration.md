@@ -216,3 +216,45 @@ Focused regression coverage:
 - The verifier checks `/for-sale`, `/to-rent`, `/commercial/for-sale`, and `/for-sale/limpopo/vhembe/thulamela/thohoyandou`.
 - Viewports checked: `360x740`, `430x932`, `768x1024`, and `1440x900`.
 - The verifier asserts no duplicate IDs, no missing labels on affected controls, exact accessible names after hydration, keyboard focus on sort, price filter URL behavior, sort URL preservation, reset behavior, and no horizontal overflow.
+
+## Preview-Safe Synthetic Refresh Path
+
+Date: 2026-07-07
+Commit intent: `feat: add preview-safe synthetic refresh path`
+
+This pass adds a bounded refresh path for hosted Preview-style Prisma PostgreSQL databases without running destructive table resets. Hosted Preview, Vercel, and the remote database were not accessed or mutated during this implementation pass.
+
+Ownership boundary:
+
+- Synthetic agents are owned only when their email matches the deterministic reserved seed set under `@synthetic.vprop.test`.
+- Synthetic locations are owned only when their canonical tuple matches the deterministic seed snapshot derived from the existing Vhembe hierarchy and listing-backed locality selection.
+- Synthetic listings are owned only when their deterministic demo address, expected synthetic agent, and expected synthetic location tuple all match the accepted seed snapshot.
+- Synthetic developments are owned only when their deterministic seeded names match exactly.
+- Unknown rows, manual rows, preserved AuditLog evidence, non-synthetic agents, non-synthetic AgentUsers, leads, sessions, payments, and subscriptions remain outside the refresh ownership boundary.
+- If any row carries a synthetic-looking marker but does not match the deterministic ownership rules exactly, the preview refresh aborts instead of guessing.
+
+Operational split:
+
+- `npm run prisma:seed` remains the destructive local reset path for authorised local PostgreSQL use only.
+- The destructive seed now refuses production-classified environments and non-local database hosts unless `ALLOW_NON_LOCAL_DESTRUCTIVE_SEED=ALLOW_NON_LOCAL_DESTRUCTIVE_SEED` is set explicitly for an exceptional authorised reset.
+- `npm run prisma:preview-refresh:dry-run` is the default inspection path and performs no writes.
+- `npm run prisma:preview-refresh:apply` requires both `--apply` through the script and `PRISMA_PREVIEW_REFRESH_CONFIRM=REFRESH_VHEMBE_PREVIEW_SYNTHETIC_DATA`.
+- Preview refresh rejects `VERCEL_ENV=production` and other explicit production-classified environment markers.
+- Preview refresh verifies that the hierarchy schema and `LocationAlias` table exist before applying.
+
+Refresh behaviour:
+
+- Synthetic agents are created or updated only within the reserved deterministic set.
+- Synthetic listings refresh their scalar fields and replace legacy listing-image rows only for owned synthetic listings.
+- Unknown/manual listings, unknown/manual locations, non-synthetic agents, AgentUsers, AuditLog rows, leads, payment events, subscriptions, and sessions are preserved untouched.
+- The inspection command reports synthetic versus preserved listing and agent counts, canonical location count, listing-image prefix distribution, listings without images, orphan counts, AuditLog count, and whether the database is safe for preview refresh.
+
+Runbook and validation:
+
+- Added `npm run prisma:preview-refresh:dry-run`.
+- Added `npm run prisma:preview-refresh:apply`.
+- Added `npm run prisma:preview-refresh:inspect`.
+- Added `npm run test:preview-refresh`.
+- Local validation confirmed a fresh deterministic PostgreSQL seed produces a no-op preview-refresh dry run and a no-op apply when the confirmation variable is present.
+- Local inspection after validation reported `50` synthetic listings, `52` canonical locations, `150` listing images, zero listings without images, zero orphaned listing images, zero orphaned listing-location relationships, zero leads, and zero AuditLog rows.
+- The existing middleware deprecation warning remains non-blocking during build.

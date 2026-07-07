@@ -22,8 +22,12 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:preview-refresh:apply": "tsx scripts/prisma-preview-refresh.ts --apply",
+    "prisma:preview-refresh:dry-run": "tsx scripts/prisma-preview-refresh.ts",
+    "prisma:preview-refresh:inspect": "tsx scripts/inspect-preview-refresh.ts",
     "prisma:validate": "prisma validate",
-    "prisma:seed": "prisma db seed"
+    "prisma:seed": "prisma db seed",
+    "test:preview-refresh": "tsx scripts/test-preview-refresh.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.16.0",
