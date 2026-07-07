@@ -5,6 +5,7 @@ import { PrismaClient } from "@prisma/client";
 import {
   buildPreviewRefreshPlan,
   closePreviewRefreshClient,
+  getPreviewRefreshTransactionConfig,
   runPreviewRefresh,
 } from "../prisma/preview-refresh";
 import {
@@ -82,6 +83,103 @@ function runCommand(
     stdio: "pipe",
     encoding: "utf8",
   });
+}
+
+function withEnvironmentOverrides<T>(
+  overrides: Record<string, string | undefined>,
+  callback: () => T,
+) {
+  const originalValues = new Map<string, string | undefined>();
+  for (const [key, value] of Object.entries(overrides)) {
+    originalValues.set(key, process.env[key]);
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
+  }
+
+  try {
+    return callback();
+  } finally {
+    for (const [key, value] of originalValues.entries()) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+  }
+}
+
+async function withEnvironmentOverridesAsync<T>(
+  overrides: Record<string, string | undefined>,
+  callback: () => Promise<T>,
+) {
+  const originalValues = new Map<string, string | undefined>();
+  for (const [key, value] of Object.entries(overrides)) {
+    originalValues.set(key, process.env[key]);
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
+  }
+
+  try {
+    return await callback();
+  } finally {
+    for (const [key, value] of originalValues.entries()) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+  }
+}
+
+type TransactionMethod = (...args: unknown[]) => Promise<unknown>;
+
+function installTransactionSpy() {
+  const prototypeWithTransaction = PrismaClient.prototype as unknown as {
+    $transaction: TransactionMethod;
+  };
+  const originalTransaction = prototypeWithTransaction.$transaction;
+  const calls: Array<{ options: { maxWait?: number; timeout?: number } | undefined }> =
+    [];
+
+  prototypeWithTransaction.$transaction = async function (...args: unknown[]) {
+    const maybeOptions =
+      args[1] && typeof args[1] === "object"
+        ? (args[1] as Record<string, unknown>)
+        : undefined;
+    if (typeof args[0] === "function") {
+      calls.push({
+        options: maybeOptions
+          ? {
+              maxWait:
+                typeof maybeOptions.maxWait === "number"
+                  ? maybeOptions.maxWait
+                  : undefined,
+              timeout:
+                typeof maybeOptions.timeout === "number"
+                  ? maybeOptions.timeout
+                  : undefined,
+            }
+          : undefined,
+      });
+    }
+
+    return originalTransaction.apply(this, args);
+  };
+
+  return {
+    calls,
+    restore() {
+      prototypeWithTransaction.$transaction = originalTransaction;
+    },
+  };
 }
 
 async function loadPreviewRefreshState(): Promise<PreviewRefreshState> {
@@ -784,6 +882,70 @@ async function runUnitPlanningChecks() {
     /PRISMA_PREVIEW_REFRESH_CONFIRM/,
     "preview refresh apply must require explicit confirmation",
   );
+  const defaultTransactionConfig = withEnvironmentOverrides(
+    {
+      PRISMA_PREVIEW_REFRESH_TRANSACTION_TIMEOUT_MS: undefined,
+    },
+    () => getPreviewRefreshTransactionConfig(),
+  );
+  assert(
+    defaultTransactionConfig.timeoutMs === 180_000,
+    "preview refresh must use the documented default transaction timeout",
+  );
+  assert(
+    defaultTransactionConfig.maxWaitMs === 30_000,
+    "preview refresh must use the documented default transaction maxWait",
+  );
+  assert(
+    defaultTransactionConfig.timeoutSource === "default" &&
+      defaultTransactionConfig.maxWaitSource === "default",
+    "preview refresh must report default config sources when no override is set",
+  );
+
+  const overriddenTransactionConfig = withEnvironmentOverrides(
+    {
+      PRISMA_PREVIEW_REFRESH_TRANSACTION_TIMEOUT_MS: "45000",
+    },
+    () => getPreviewRefreshTransactionConfig(),
+  );
+  assert(
+    overriddenTransactionConfig.timeoutMs === 45_000,
+    "preview refresh must accept a valid integer timeout override",
+  );
+  assert(
+    overriddenTransactionConfig.timeoutSource === "env",
+    "preview refresh must report env as the timeout source when overridden",
+  );
+  assert(
+    overriddenTransactionConfig.maxWaitMs === 30_000 &&
+      overriddenTransactionConfig.maxWaitSource === "default",
+    "preview refresh maxWait must remain bounded to the default value",
+  );
+
+  for (const invalidTimeoutOverride of [
+    "",
+    "0",
+    "-1",
+    "14_999",
+    "14999",
+    "300001",
+    "12.5",
+    "abc",
+    " 45000 ",
+  ]) {
+    expectThrows(
+      () =>
+        withEnvironmentOverrides(
+          {
+            PRISMA_PREVIEW_REFRESH_TRANSACTION_TIMEOUT_MS:
+              invalidTimeoutOverride,
+          },
+          () => getPreviewRefreshTransactionConfig(),
+        ),
+      /PRISMA_PREVIEW_REFRESH_TRANSACTION_TIMEOUT_MS/,
+      `preview refresh must reject invalid timeout override ${JSON.stringify(invalidTimeoutOverride)}`,
+    );
+  }
 
   const { snapshot, state } = makeStateFromSnapshot();
   const pristinePlan = buildPreviewRefreshPlan(snapshot, state, {
@@ -1034,10 +1196,26 @@ async function runIntegrationChecks() {
   await createManualFixture();
 
   const initialFixtureSnapshot = await queryManualFixtureSnapshot();
+  const dryRunTransactionSpy = installTransactionSpy();
   const initialRefresh = await runPreviewRefresh({ apply: false });
+  dryRunTransactionSpy.restore();
+  assert(
+    dryRunTransactionSpy.calls.length === 0,
+    "preview refresh dry-run must not open the apply transaction",
+  );
   assert(
     initialRefresh.safeForPreviewRefresh,
     "manual fixture should still be safe for preview refresh",
+  );
+  assert(
+    initialRefresh.transactionConfig.timeoutMs === 180_000 &&
+      initialRefresh.transactionConfig.maxWaitMs === 30_000,
+    "preview refresh dry-run must report the default transaction config",
+  );
+  assert(
+    initialRefresh.transactionConfig.timeoutSource === "default" &&
+      initialRefresh.transactionConfig.maxWaitSource === "default",
+    "preview refresh dry-run must report the default transaction config sources",
   );
   assert(
     initialRefresh.inspection.auditLogCount === 1,
@@ -1048,8 +1226,61 @@ async function runIntegrationChecks() {
     "preview refresh inspection must preserve manual Lead rows",
   );
 
+  const applyTransactionSpy = installTransactionSpy();
+  await withEnvironmentOverridesAsync(
+    {
+      PRISMA_PREVIEW_REFRESH_TRANSACTION_TIMEOUT_MS: "45000",
+    },
+    async () => {
+      const applyRefresh = await runPreviewRefresh({ apply: true });
+      assert(
+        applyRefresh.transactionConfig.timeoutMs === 45_000 &&
+          applyRefresh.transactionConfig.timeoutSource === "env",
+        "preview refresh apply must report the env-sourced timeout override",
+      );
+      assert(
+        applyRefresh.transactionConfig.maxWaitMs === 30_000 &&
+          applyRefresh.transactionConfig.maxWaitSource === "default",
+        "preview refresh apply must keep the bounded default maxWait",
+      );
+    },
+  );
   await runPreviewRefresh({ apply: true });
-  await runPreviewRefresh({ apply: true });
+  applyTransactionSpy.restore();
+  assert(
+    applyTransactionSpy.calls.length === 2,
+    "preview refresh apply should open one interactive transaction per apply run",
+  );
+  assert(
+    applyTransactionSpy.calls[0]?.options?.timeout === 45_000 &&
+      applyTransactionSpy.calls[0]?.options?.maxWait === 30_000,
+    "preview refresh apply must pass the override timeout and default maxWait to Prisma",
+  );
+  assert(
+    applyTransactionSpy.calls[1]?.options?.timeout === 180_000 &&
+      applyTransactionSpy.calls[1]?.options?.maxWait === 30_000,
+    "preview refresh apply must use the default timeout when no override is set",
+  );
+
+  const timeoutConfig = getPreviewRefreshTransactionConfig();
+  const sleepTransactionResult = await prisma.$transaction(
+    async (tx) => {
+      const [result] = await tx.$queryRaw<Array<{ slept: number }>>`
+        SELECT 1::int AS slept
+        FROM pg_sleep(6)
+      `;
+      return result?.slept ?? 0;
+    },
+    {
+      maxWait: timeoutConfig.maxWaitMs,
+      timeout: timeoutConfig.timeoutMs,
+    },
+  );
+  assert(
+    sleepTransactionResult === 1,
+    "local transaction should complete after six seconds with the preview refresh timeout config",
+  );
+
   const postApplySnapshot = await queryManualFixtureSnapshot();
   assert(
     JSON.stringify(initialFixtureSnapshot) === JSON.stringify(postApplySnapshot),

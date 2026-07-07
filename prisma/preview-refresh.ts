@@ -29,6 +29,12 @@ const syntheticListingDescriptionPrefix =
 const syntheticDevelopmentNamePrefix = "Synthetic Demo ";
 const basicPlanTier = "BASIC";
 const legacySeedPrefix = "/images" + "/" + "seed/";
+const previewRefreshTransactionTimeoutEnvKey =
+  "PRISMA_PREVIEW_REFRESH_TRANSACTION_TIMEOUT_MS";
+const defaultPreviewRefreshTransactionTimeoutMs = 180_000;
+const minimumPreviewRefreshTransactionTimeoutMs = 15_000;
+const maximumPreviewRefreshTransactionTimeoutMs = 300_000;
+const defaultPreviewRefreshTransactionMaxWaitMs = 30_000;
 
 type CurrentAgent = {
   id: string;
@@ -127,6 +133,13 @@ type PreviewRefreshState = {
   subscriptionPlans: CurrentSubscriptionPlan[];
   auditLogCount: number;
   leadCount: number;
+};
+
+export type PreviewRefreshTransactionConfig = {
+  timeoutMs: number;
+  maxWaitMs: number;
+  timeoutSource: "default" | "env";
+  maxWaitSource: "default";
 };
 
 type SchemaCheck = {
@@ -232,6 +245,80 @@ function getListingImageFallback(listing: CurrentListing) {
   }
 
   return listing.images.filter((value): value is string => typeof value === "string");
+}
+
+function readBoundedIntegerOverride(options: {
+  env: Record<string, string | undefined>;
+  key: string;
+  defaultValue: number;
+  minimum: number;
+  maximum: number;
+  label: string;
+}): { value: number; source: "default" | "env" } {
+  const rawValue = options.env[options.key];
+  if (rawValue === undefined) {
+    return {
+      value: options.defaultValue,
+      source: "default",
+    };
+  }
+
+  const trimmedValue = rawValue.trim();
+  if (trimmedValue !== rawValue || !/^\d+$/.test(trimmedValue)) {
+    throw new Error(
+      `${options.key} must be a whole-number millisecond value for ${options.label}.`,
+    );
+  }
+
+  const parsedValue = Number.parseInt(trimmedValue, 10);
+  if (!Number.isSafeInteger(parsedValue)) {
+    throw new Error(
+      `${options.key} must be a safe integer millisecond value for ${options.label}.`,
+    );
+  }
+
+  if (parsedValue <= 0) {
+    throw new Error(
+      `${options.key} must be greater than zero for ${options.label}.`,
+    );
+  }
+
+  if (parsedValue < options.minimum) {
+    throw new Error(
+      `${options.key} must be at least ${options.minimum} ms for ${options.label}.`,
+    );
+  }
+
+  if (parsedValue > options.maximum) {
+    throw new Error(
+      `${options.key} must be at most ${options.maximum} ms for ${options.label}.`,
+    );
+  }
+
+  return {
+    value: parsedValue,
+    source: "env",
+  };
+}
+
+export function getPreviewRefreshTransactionConfig(
+  env: Record<string, string | undefined> = process.env,
+): PreviewRefreshTransactionConfig {
+  const timeoutOverride = readBoundedIntegerOverride({
+    env,
+    key: previewRefreshTransactionTimeoutEnvKey,
+    defaultValue: defaultPreviewRefreshTransactionTimeoutMs,
+    minimum: minimumPreviewRefreshTransactionTimeoutMs,
+    maximum: maximumPreviewRefreshTransactionTimeoutMs,
+    label: "preview refresh interactive transaction timeout",
+  });
+
+  return {
+    timeoutMs: timeoutOverride.value,
+    maxWaitMs: defaultPreviewRefreshTransactionMaxWaitMs,
+    timeoutSource: timeoutOverride.source,
+    maxWaitSource: "default",
+  };
 }
 
 function checkListingOwnership(
@@ -774,183 +861,190 @@ export function buildPreviewRefreshPlan(
 async function applyPreviewRefreshPlan(plan: PreviewRefreshPlan): Promise<void> {
   const expectedLocationIdByKey = new Map(plan.existingLocationIdByKey);
   const expectedAgentIdByEmail = new Map(plan.existingAgentIdByEmail);
+  const transactionConfig = getPreviewRefreshTransactionConfig();
 
-  await prisma.$transaction(async (tx) => {
-    for (const agent of plan.expected.agents) {
-      const upserted = await tx.agent.upsert({
-        where: { email: agent.email },
-        update: {
-          name: agent.name,
-          phone: agent.phone,
-          agencyName: agent.agencyName,
-          avatarUrl: agent.avatarUrl,
-        },
-        create: {
-          name: agent.name,
-          phone: agent.phone,
-          email: agent.email,
-          agencyName: agent.agencyName,
-          avatarUrl: agent.avatarUrl,
-          ppraVerifiedAt: new Date(),
-        },
-        select: { id: true },
-      });
-      expectedAgentIdByEmail.set(agent.email, upserted.id);
-    }
+  await prisma.$transaction(
+    async (tx) => {
+      for (const agent of plan.expected.agents) {
+        const upserted = await tx.agent.upsert({
+          where: { email: agent.email },
+          update: {
+            name: agent.name,
+            phone: agent.phone,
+            agencyName: agent.agencyName,
+            avatarUrl: agent.avatarUrl,
+          },
+          create: {
+            name: agent.name,
+            phone: agent.phone,
+            email: agent.email,
+            agencyName: agent.agencyName,
+            avatarUrl: agent.avatarUrl,
+            ppraVerifiedAt: new Date(),
+          },
+          select: { id: true },
+        });
+        expectedAgentIdByEmail.set(agent.email, upserted.id);
+      }
 
-    for (const location of plan.expected.locations) {
-      const parentId = location.parentKey
-        ? expectedLocationIdByKey.get(location.parentKey) ?? null
-        : null;
-      const data = {
-        province: location.province,
-        district: location.district,
-        localMunicipality: location.localMunicipality,
-        town: location.town,
-        area: location.area,
-        subArea: location.subArea,
-        locationType: location.metadata.locationType,
-        locationScope: location.metadata.locationScope,
-        canonicalName: location.metadata.canonicalName,
-        canonicalSlug: location.metadata.canonicalSlug,
-        parentId,
-        municipalityCode: location.metadata.municipalityCode,
-        districtCode: location.metadata.districtCode,
-        sourceLabel: location.metadata.sourceLabel,
-        deferredReason: location.metadata.deferredReason,
-        legacySlugs: location.metadata.legacySlugs,
-        isCanonical: location.metadata.isCanonical,
-        isSelectable: location.metadata.isSelectable,
-        isBrowseLanding: location.metadata.isBrowseLanding,
-      };
+      for (const location of plan.expected.locations) {
+        const parentId = location.parentKey
+          ? expectedLocationIdByKey.get(location.parentKey) ?? null
+          : null;
+        const data = {
+          province: location.province,
+          district: location.district,
+          localMunicipality: location.localMunicipality,
+          town: location.town,
+          area: location.area,
+          subArea: location.subArea,
+          locationType: location.metadata.locationType,
+          locationScope: location.metadata.locationScope,
+          canonicalName: location.metadata.canonicalName,
+          canonicalSlug: location.metadata.canonicalSlug,
+          parentId,
+          municipalityCode: location.metadata.municipalityCode,
+          districtCode: location.metadata.districtCode,
+          sourceLabel: location.metadata.sourceLabel,
+          deferredReason: location.metadata.deferredReason,
+          legacySlugs: location.metadata.legacySlugs,
+          isCanonical: location.metadata.isCanonical,
+          isSelectable: location.metadata.isSelectable,
+          isBrowseLanding: location.metadata.isBrowseLanding,
+        };
 
-      const existingId = expectedLocationIdByKey.get(location.key);
-      const saved = existingId
-        ? await tx.location.update({
-            where: { id: existingId },
-            data,
-            select: { id: true },
-          })
-        : await tx.location.create({
-            data,
-            select: { id: true },
-          });
-      expectedLocationIdByKey.set(location.key, saved.id);
+        const existingId = expectedLocationIdByKey.get(location.key);
+        const saved = existingId
+          ? await tx.location.update({
+              where: { id: existingId },
+              data,
+              select: { id: true },
+            })
+          : await tx.location.create({
+              data,
+              select: { id: true },
+            });
+        expectedLocationIdByKey.set(location.key, saved.id);
 
-      await tx.locationAlias.deleteMany({
-        where: {
-          locationId: saved.id,
-        },
-      });
-      if (location.metadata.aliases.length > 0) {
-        await tx.locationAlias.createMany({
-          data: location.metadata.aliases.map((alias) => ({
+        await tx.locationAlias.deleteMany({
+          where: {
             locationId: saved.id,
-            name: alias.name,
-            slug: alias.name
-              .toLowerCase()
-              .replace(/[^a-z0-9]+/g, "-")
-              .replace(/(^-|-$)/g, ""),
-            kind: alias.kind,
-          })),
+          },
         });
-      }
-    }
-
-    for (const listing of plan.expected.listings) {
-      const locationId = expectedLocationIdByKey.get(listing.locationKey);
-      const agentId = expectedAgentIdByEmail.get(listing.agentEmail);
-      if (!locationId || !agentId) {
-        throw new Error(
-          `Preview refresh lost a required synthetic reference for ${listing.addressText}.`,
-        );
-      }
-
-      const payload = {
-        title: listing.title,
-        description: listing.description,
-        price: listing.price,
-        saleType: listing.saleType,
-        category: listing.category,
-        propertyType: listing.propertyType,
-        bedrooms: listing.bedrooms,
-        bathrooms: listing.bathrooms,
-        parking: listing.parking,
-        erfSize: listing.erfSize,
-        floorSize: listing.floorSize,
-        addressText: listing.addressText,
-        lat: listing.lat,
-        lng: listing.lng,
-        images: listing.images,
-        featured: listing.featured,
-        publishedAt: listing.publishedAt,
-        status: listing.status,
-        reviewNote: null,
-        reviewedAt: null,
-        reviewedBy: null,
-        locationId,
-        agentId,
-      };
-      const existingId = plan.existingListingIdByStableKey.get(listing.stableKey);
-      const saved = existingId
-        ? await tx.listing.update({
-            where: { id: existingId },
-            data: {
-              ...payload,
-              listingImages: {
-                deleteMany: {},
-                create: listing.images.map((url, imageIndex) => ({
-                  url,
-                  sortOrder: imageIndex,
-                })),
-              },
-            },
-            select: { id: true },
-          })
-        : await tx.listing.create({
-            data: {
-              ...payload,
-              listingImages: {
-                create: listing.images.map((url, imageIndex) => ({
-                  url,
-                  sortOrder: imageIndex,
-                })),
-              },
-            },
-            select: { id: true },
+        if (location.metadata.aliases.length > 0) {
+          await tx.locationAlias.createMany({
+            data: location.metadata.aliases.map((alias) => ({
+              locationId: saved.id,
+              name: alias.name,
+              slug: alias.name
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/(^-|-$)/g, ""),
+              kind: alias.kind,
+            })),
           });
+        }
+      }
 
-      void saved;
-    }
+      for (const listing of plan.expected.listings) {
+        const locationId = expectedLocationIdByKey.get(listing.locationKey);
+        const agentId = expectedAgentIdByEmail.get(listing.agentEmail);
+        if (!locationId || !agentId) {
+          throw new Error(
+            `Preview refresh lost a required synthetic reference for ${listing.addressText}.`,
+          );
+        }
 
-    for (const development of plan.expected.developments) {
-      const existingId = plan.existingDevelopmentIdByName.get(development.name);
-      if (existingId) {
-        await tx.development.update({
-          where: { id: existingId },
-          data: development,
+        const payload = {
+          title: listing.title,
+          description: listing.description,
+          price: listing.price,
+          saleType: listing.saleType,
+          category: listing.category,
+          propertyType: listing.propertyType,
+          bedrooms: listing.bedrooms,
+          bathrooms: listing.bathrooms,
+          parking: listing.parking,
+          erfSize: listing.erfSize,
+          floorSize: listing.floorSize,
+          addressText: listing.addressText,
+          lat: listing.lat,
+          lng: listing.lng,
+          images: listing.images,
+          featured: listing.featured,
+          publishedAt: listing.publishedAt,
+          status: listing.status,
+          reviewNote: null,
+          reviewedAt: null,
+          reviewedBy: null,
+          locationId,
+          agentId,
+        };
+        const existingId = plan.existingListingIdByStableKey.get(listing.stableKey);
+        const saved = existingId
+          ? await tx.listing.update({
+              where: { id: existingId },
+              data: {
+                ...payload,
+                listingImages: {
+                  deleteMany: {},
+                  create: listing.images.map((url, imageIndex) => ({
+                    url,
+                    sortOrder: imageIndex,
+                  })),
+                },
+              },
+              select: { id: true },
+            })
+          : await tx.listing.create({
+              data: {
+                ...payload,
+                listingImages: {
+                  create: listing.images.map((url, imageIndex) => ({
+                    url,
+                    sortOrder: imageIndex,
+                  })),
+                },
+              },
+              select: { id: true },
+            });
+
+        void saved;
+      }
+
+      for (const development of plan.expected.developments) {
+        const existingId = plan.existingDevelopmentIdByName.get(development.name);
+        if (existingId) {
+          await tx.development.update({
+            where: { id: existingId },
+            data: development,
+          });
+        } else {
+          await tx.development.create({
+            data: development,
+          });
+        }
+      }
+
+      const existingBasicPlan = plan.state.subscriptionPlans.find(
+        (entry) => entry.tier === basicPlanTier,
+      );
+      if (!existingBasicPlan) {
+        await tx.subscriptionPlan.create({
+          data: plan.expected.subscriptionPlan,
         });
-      } else {
-        await tx.development.create({
-          data: development,
+      } else if (existingBasicPlan.subscriptionCount === 0) {
+        await tx.subscriptionPlan.update({
+          where: { id: existingBasicPlan.id },
+          data: plan.expected.subscriptionPlan,
         });
       }
-    }
-
-    const existingBasicPlan = plan.state.subscriptionPlans.find(
-      (entry) => entry.tier === basicPlanTier,
-    );
-    if (!existingBasicPlan) {
-      await tx.subscriptionPlan.create({
-        data: plan.expected.subscriptionPlan,
-      });
-    } else if (existingBasicPlan.subscriptionCount === 0) {
-      await tx.subscriptionPlan.update({
-        where: { id: existingBasicPlan.id },
-        data: plan.expected.subscriptionPlan,
-      });
-    }
-  });
+    },
+    {
+      maxWait: transactionConfig.maxWaitMs,
+      timeout: transactionConfig.timeoutMs,
+    },
+  );
 }
 
 function summariseImagePrefixes(listings: CurrentListing[]) {
@@ -1022,6 +1116,7 @@ export async function inspectPreviewRefresh() {
 
 export async function runPreviewRefresh(options: { apply: boolean }) {
   assertPreviewRefreshEnvironmentAllowed();
+  const transactionConfig = getPreviewRefreshTransactionConfig();
   const schema = await checkHierarchySchema(prisma);
   const expected = buildSyntheticBaselineSnapshot();
   const state = await loadPreviewRefreshState(prisma);
@@ -1041,6 +1136,7 @@ export async function runPreviewRefresh(options: { apply: boolean }) {
   return {
     mode: options.apply ? "apply" : "dry-run",
     applied: options.apply && plan.ok,
+    transactionConfig,
     safeForPreviewRefresh: plan.ok,
     schemaIssues: plan.schema.issues,
     unknownRows: plan.unknownRows,

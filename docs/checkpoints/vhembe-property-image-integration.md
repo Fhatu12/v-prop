@@ -242,6 +242,7 @@ Operational split:
 - `npm run prisma:preview-refresh:apply` requires both `--apply` through the script and `PRISMA_PREVIEW_REFRESH_CONFIRM=REFRESH_VHEMBE_PREVIEW_SYNTHETIC_DATA`.
 - Preview refresh rejects `VERCEL_ENV=production` and other explicit production-classified environment markers.
 - Preview refresh verifies that the hierarchy schema and `LocationAlias` table exist before applying.
+- The preview refresh apply transaction now uses a repo-encoded bounded interactive transaction config instead of relying on Prisma's shorter default timeout.
 
 Refresh behaviour:
 
@@ -251,6 +252,15 @@ Refresh behaviour:
 - A deterministic synthetic listing linked to the wrong location tuple is treated as unsafe and causes an abort instead of a repair update.
 - Unknown/manual listings, unknown/manual locations, non-synthetic agents, AgentUsers, AuditLog rows, leads, payment events, subscriptions, and sessions are preserved untouched.
 - The inspection command reports synthetic versus preserved listing and agent counts, canonical location count, listing-image prefix distribution, listings without images, orphan counts, AuditLog count, and whether the database is safe for preview refresh.
+
+Transaction timeout configuration:
+
+- `PRISMA_PREVIEW_REFRESH_TRANSACTION_TIMEOUT_MS` is the only supported override and applies only to the preview refresh apply transaction.
+- Default transaction timeout: `180000` milliseconds.
+- Default transaction `maxWait`: `30000` milliseconds.
+- Accepted timeout override range: integer milliseconds from `15000` through `300000`.
+- Malformed, non-integer, zero, negative, below-minimum, and above-maximum values abort the command before any refresh work begins.
+- Dry-run and apply output now report the effective timeout, effective `maxWait`, and whether the timeout came from the default or the env override, without printing any database secrets.
 
 Runbook and validation:
 
@@ -271,5 +281,6 @@ Runbook and validation:
 - Hosted execution requires separate Product Owner and DevOps approval.
 - This corrective local pass does not authorise hosted execution.
 - Local validation confirmed a fresh deterministic PostgreSQL seed produces a no-op preview-refresh dry run and a no-op apply when the confirmation variable is present.
+- Automated local tests now cover timeout config validation, dry-run non-mutation, apply confirmation gating, repeated apply idempotency, and a local transaction that completes beyond Prisma's legacy five-second interactive timeout using the preview refresh timeout settings.
 - Local inspection after validation reported `50` synthetic listings, `52` canonical locations, `150` listing images, zero listings without images, zero orphaned listing images, zero orphaned listing-location relationships, zero leads, and zero AuditLog rows on the clean reset baseline.
 - The existing middleware deprecation warning remains non-blocking during build.
