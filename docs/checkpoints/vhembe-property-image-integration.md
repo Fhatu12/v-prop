@@ -259,14 +259,64 @@ Transaction timeout configuration:
 - Default transaction timeout: `180000` milliseconds.
 - Default transaction `maxWait`: `30000` milliseconds.
 - Accepted timeout override range: integer milliseconds from `15000` through `300000`.
-- Malformed, non-integer, zero, negative, below-minimum, and above-maximum values abort the command before any refresh work begins.
+- Malformed, decimal, non-integer, zero, negative, below-minimum, above-maximum, and otherwise invalid values abort the command before any refresh work begins.
+- Invalid timeout values do not silently fall back to defaults.
 - Dry-run and apply output now report the effective timeout, effective `maxWait`, and whether the timeout came from the default or the env override, without printing any database secrets.
 
 Runbook and validation:
 
-- A full logical backup is required before any hosted preview mutation.
+- Hosted lesson learned:
+
+- The first hosted preview-refresh apply attempt timed out with Prisma `P2028` while using Prisma's older interactive transaction default window.
+- No partial hosted change was accepted from that timed-out attempt.
+- The hosted refresh then succeeded after rerunning with a longer bounded timeout.
+- This is why the repository now owns the preview-refresh timeout configuration instead of leaving that window to an external default.
+
+- Timeout override boundary:
+
+- Use a timeout override only for an explicitly authorised Preview refresh.
+- A timeout override is justified only after a safe dry-run, a current logical backup, verified restore or rollback confidence, Product Owner approval, and DevOps execution ownership are all in place.
+- Routine local operations should use the repository default timeout.
+- Use only the committed repository command and the documented `PRISMA_PREVIEW_REFRESH_TRANSACTION_TIMEOUT_MS` variable.
+- Do not introduce ad hoc wrappers, monkeypatches, shell aliases, or temporary scripts for normal preview-refresh operations.
+- If an operator believes a value outside the accepted range is required, stop and take that through a reviewed repository code change instead of an operational bypass.
+
+- Hosted rerun boundary:
+
+- Do not rerun hosted preview refresh merely to test timeout behavior.
+- The hosted refresh is already complete.
+- The final hosted dry-run should be a no-op/idempotent confirmation only.
+- Timeout experimentation belongs on confirmed local PostgreSQL only.
+- A hosted apply may run again only for a genuine approved refresh need, not for timeout probing.
+
+- Approval boundary before any hosted apply:
+
+- Current logical backup captured.
+- Backup checksum verified.
+- Rollback path accepted.
+- Safe dry-run reviewed.
+- Product Owner approval recorded.
+- DevOps execution ownership confirmed.
+- Preview versus Production isolation confirmed.
+- Exact apply confirmation token prepared as `PRISMA_PREVIEW_REFRESH_CONFIRM=REFRESH_VHEMBE_PREVIEW_SYNTHETIC_DATA`.
+
+- Operational sequence:
+
+- Verify the target environment and stop immediately if it is not the intended isolated Preview target.
+- Verify the current logical backup, its checksum, and the accepted rollback path.
 - Apply hierarchy migration `20260701110000_vhembe_location_hierarchy` before any preview refresh attempt.
+- Confirm migrations are already at the expected repository state before refresh work.
 - `npm run prisma:preview-refresh:dry-run` must be executed and reviewed before any apply attempt.
+- Review ownership checks and planned synthetic-versus-preserved counts before any apply.
+- Set a bounded timeout override only when the justification and approvals above are fully satisfied.
+- Run the committed apply command only with the exact confirmation token.
+- Inspect the result and validate the expected post-refresh counts and safety verdict.
+- Run a final no-op dry-run to confirm idempotent completion.
+- Retain non-sensitive operational evidence only.
+- Stop without deployment, push, or environment promotion unless separately authorised.
+
+- Required repository commands:
+
 - Added `npm run prisma:preview-refresh:dry-run`.
 - Added `npm run prisma:preview-refresh:apply`.
 - Added `npm run prisma:preview-refresh:inspect`.
@@ -280,6 +330,13 @@ Runbook and validation:
 - Rollback boundary: restore only to an approved isolated database from a separately captured logical backup; do not assume provider-native snapshots or point-in-time recovery are available.
 - Hosted execution requires separate Product Owner and DevOps approval.
 - This corrective local pass does not authorise hosted execution.
+- Operational noise note:
+
+- Confirmation and configuration failures may currently include stack traces in command output.
+- Operators must follow the first clear validation error instead of treating the stack trace as additional authority.
+- Stack traces are not permission to bypass any safeguard, approval gate, confirmation token, or environment check.
+- Cleaner CLI error presentation is a later non-blocking improvement, not an excuse to weaken the current guardrails.
+
 - Local validation confirmed a fresh deterministic PostgreSQL seed produces a no-op preview-refresh dry run and a no-op apply when the confirmation variable is present.
 - Automated local tests now cover timeout config validation, dry-run non-mutation, apply confirmation gating, repeated apply idempotency, and a local transaction that completes beyond Prisma's legacy five-second interactive timeout using the preview refresh timeout settings.
 - Local inspection after validation reported `50` synthetic listings, `52` canonical locations, `150` listing images, zero listings without images, zero orphaned listing images, zero orphaned listing-location relationships, zero leads, and zero AuditLog rows on the clean reset baseline.
