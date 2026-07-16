@@ -1,0 +1,25 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vprop-postgres-local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-54329}:5432"
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:-vprop_local}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-vprop_local_password}"
+      POSTGRES_DB: "${POSTGRES_DB:-vprop_local}"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-vprop_local} -d ${POSTGRES_DB:-vprop_local}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - vprop_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  vprop_postgres_data:

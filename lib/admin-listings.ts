@@ -1,5 +1,7 @@
 import {
   ListingCategory,
+  LocationScope,
+  LocationType,
   ListingStatus,
   type Listing,
   type Location,
@@ -8,6 +10,11 @@ import {
 } from "@prisma/client";
 import { getImageUrls } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import {
+  getMunicipalityCode,
+  toSlug,
+  vhembeDistrict,
+} from "@/lib/vhembe-locations";
 
 type FieldErrors = Record<string, string>;
 
@@ -44,8 +51,10 @@ export type AdminListingFormValues = {
   status: ListingStatus;
   province: string;
   district: string;
+  localMunicipality: string;
   town: string;
   area: string;
+  subArea: string;
   agentName: string;
   agentPhone: string;
   agentEmail: string;
@@ -75,8 +84,10 @@ type AdminListingInput = {
   status: ListingStatus;
   province: string;
   district: string;
+  localMunicipality: string;
   town: string;
   area: string;
+  subArea: string;
   agentName: string;
   agentPhone: string;
   agentEmail: string;
@@ -110,8 +121,10 @@ export const emptyAdminListingFormValues: AdminListingFormValues = {
   status: ListingStatus.ACTIVE,
   province: "Limpopo",
   district: "Vhembe",
+  localMunicipality: "",
   town: "",
   area: "",
+  subArea: "",
   agentName: "",
   agentPhone: "",
   agentEmail: "",
@@ -339,6 +352,13 @@ export function parseAdminListingForm(formData: FormData): {
     80,
     fieldErrors,
   );
+  const localMunicipality = validateRequiredString(
+    readString(formData, "localMunicipality"),
+    "localMunicipality",
+    2,
+    80,
+    fieldErrors,
+  );
   const area = validateRequiredString(
     readString(formData, "area"),
     "area",
@@ -346,6 +366,10 @@ export function parseAdminListingForm(formData: FormData): {
     80,
     fieldErrors,
   );
+  const subArea = readString(formData, "subArea");
+  if (subArea && (subArea.length < 2 || subArea.length > 80)) {
+    fieldErrors.subArea = "Must be between 2 and 80 characters.";
+  }
 
   const agentName = validateRequiredString(
     readString(formData, "agentName"),
@@ -487,8 +511,10 @@ export function parseAdminListingForm(formData: FormData): {
     ),
     province,
     district,
+    localMunicipality,
     town,
     area,
+    subArea,
     agentName,
     agentPhone,
     agentEmail,
@@ -506,12 +532,15 @@ export function parseAdminListingForm(formData: FormData): {
 async function getOrCreateLocationId(
   input: AdminListingInput,
 ): Promise<string> {
+  const canonicalName = input.subArea || input.area;
   const existingLocation = await prisma.location.findFirst({
     where: {
       province: input.province,
       district: input.district,
+      localMunicipality: input.localMunicipality,
       town: input.town,
       area: input.area,
+      subArea: input.subArea || null,
     },
     select: {
       id: true,
@@ -526,8 +555,20 @@ async function getOrCreateLocationId(
     data: {
       province: input.province,
       district: input.district,
+      localMunicipality: input.localMunicipality,
       town: input.town,
       area: input.area,
+      subArea: input.subArea || null,
+      locationType: input.subArea ? LocationType.SUB_AREA : LocationType.LOCALITY,
+      locationScope: LocationScope.PRODUCT_DEFINED,
+      canonicalName,
+      canonicalSlug: toSlug(canonicalName),
+      municipalityCode: getMunicipalityCode(input.localMunicipality),
+      districtCode: vhembeDistrict.districtCode,
+      sourceLabel: "Admin listing form",
+      isCanonical: true,
+      isSelectable: true,
+      isBrowseLanding: true,
     },
     select: {
       id: true,
@@ -688,8 +729,10 @@ export function mapListingToAdminFormValues(
     status: listing.status,
     province: listing.location.province,
     district: listing.location.district,
+    localMunicipality: listing.location.localMunicipality ?? "",
     town: listing.location.town,
     area: listing.location.area,
+    subArea: listing.location.subArea ?? "",
     agentName: listing.agent.name,
     agentPhone: listing.agent.phone,
     agentEmail: listing.agent.email,

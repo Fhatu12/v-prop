@@ -17,6 +17,7 @@ import {
 import { getAdminCsrfTokenFromCookie } from "@/lib/admin-auth-server";
 import { toDisplayImageUrl } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { getVhembePropertyImageAlt } from "@/lib/vhembe-property-images";
 
 type PageProps = {
   params: Promise<{ id: string }> | { id: string };
@@ -215,22 +216,31 @@ export default async function AdminReviewListingPage({
           </p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {listing.listingImages.map((image, index) => (
-              <li key={image.id} className="space-y-1">
-                <div className="relative h-36 overflow-hidden rounded-xl border border-[color:var(--border)]">
-                  <Image
-                    src={toDisplayImageUrl(image.url, listing.category)}
-                    alt={`${listing.title} image ${index + 1}`}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                    className="object-cover"
-                  />
-                </div>
-                <p className="text-xs text-[color:var(--muted-foreground)]">
-                  Image {index + 1}
-                </p>
-              </li>
-            ))}
+            {listing.listingImages.map((image, index) => {
+              const imageSrc = toDisplayImageUrl(image.url, listing.category);
+              const imageAlt = getVhembePropertyImageAlt(
+                imageSrc,
+                `${listing.propertyType} listing photo ${index + 1}`,
+              );
+
+              return (
+                <li key={image.id} className="space-y-1">
+                  <div className="relative h-36 overflow-hidden rounded-xl border border-[color:var(--border)]">
+                    <Image
+                      src={imageSrc}
+                      alt={imageAlt}
+                      fill
+                      unoptimized={imageSrc.endsWith(".svg")}
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      className="object-cover"
+                    />
+                  </div>
+                  <p className="text-xs text-[color:var(--muted-foreground)]">
+                    Image {index + 1}
+                  </p>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

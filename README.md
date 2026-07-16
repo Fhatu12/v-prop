@@ -7,8 +7,9 @@ Next.js App Router + TypeScript + Tailwind + Prisma.
 Create `.env.local` (never commit secrets):
 
 ```bash
-DATABASE_URL="file:./dev.db"
+DATABASE_URL="postgresql://vprop_local:vprop_local_password@127.0.0.1:54329/vprop_local?schema=public"
 ADMIN_PASSWORD="your-dev-admin-password"
+ADMIN_COOKIE_SIGNING_KEY="change-me-for-dev"
 AGENT_COOKIE_SIGNING_KEY="change-me-for-dev"
 SEED_AGENT_EMAIL=""
 SEED_AGENT_PASSWORD=""
@@ -64,27 +65,48 @@ Optional local webhook forwarding with Stripe CLI:
 stripe listen --forward-to localhost:3000/api/webhooks/stripe
 ```
 
-### Local dev database (SQLite)
+### Local dev database (PostgreSQL)
 
-- Default: `DATABASE_URL="file:./dev.db"`
-- Prisma commands:
-  - `npm run prisma:generate`
-  - `npm run prisma:migrate`
-  - `npm run prisma:seed`
+The app uses PostgreSQL through Prisma. For local development, use Docker
+Desktop with WSL2 integration enabled for this Ubuntu distro.
 
-### Optional Postgres
-
-Use a Postgres connection string in `DATABASE_URL`:
+Create a local Compose env file from placeholders:
 
 ```bash
-DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DB_NAME?schema=public"
+cp .env.postgres.example .env.postgres.local
 ```
 
-Then run:
+Start the local database:
+
+```bash
+npm run db:postgres:up
+```
+
+Use this local connection string in `.env.local`:
+
+```bash
+DATABASE_URL="postgresql://vprop_local:vprop_local_password@127.0.0.1:54329/vprop_local?schema=public"
+```
+
+Then apply migrations and seed:
 
 ```bash
 npm run prisma:generate
-npm run prisma:migrate
+npm run prisma:migrate:deploy
+npm run prisma:seed
+```
+
+Stop the local database:
+
+```bash
+npm run db:postgres:down
+```
+
+Reset the local database volume when you intentionally want a clean local
+database:
+
+```bash
+npm run db:postgres:reset
 ```
 
 ## Local run
@@ -92,7 +114,7 @@ npm run prisma:migrate
 ```bash
 npm install
 npm run prisma:generate
-npm run prisma:migrate
+npm run prisma:migrate:deploy
 npm run prisma:seed
 npm run dev
 ```
@@ -170,6 +192,14 @@ Choose one approach:
 - Example: `npx prisma migrate deploy && npm run build`
 
 Use `npm run prisma:generate` during build if your pipeline does not run `postinstall`.
+
+Hosted PostgreSQL may require two connection strings:
+
+- pooled `DATABASE_URL` for application runtime,
+- direct migration URL for Prisma migration deployment.
+
+Keep production, preview, and local databases isolated, and store all database
+URLs in the environment/secret manager only.
 
 ## Public beta checks
 

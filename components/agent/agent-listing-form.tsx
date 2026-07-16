@@ -17,6 +17,7 @@ import {
   type AgentListingActionState,
   type AgentListingFormValues,
 } from "@/lib/agent-listings";
+import { getVhembePropertyImageAlt } from "@/lib/vhembe-property-images";
 
 type ListingFormAction = (
   state: AgentListingActionState,
@@ -728,7 +729,7 @@ export function AgentListingForm({
             <ErrorText fieldErrors={state.fieldErrors} field="district" />
           </label>
           <label className="space-y-1 text-sm">
-            <span className="font-medium">Local Municipality</span>
+            <span className="font-medium">Local municipality</span>
             <select
               name="localMunicipality"
               value={localMunicipalityValue}
@@ -756,7 +757,7 @@ export function AgentListingForm({
             />
           </label>
           <label className="space-y-1 text-sm">
-            <span className="font-medium">Town</span>
+            <span className="font-medium">Market node / locality</span>
             <select
               name="town"
               value={townValue}
@@ -767,7 +768,7 @@ export function AgentListingForm({
               required
               className={uiInputClass}
             >
-              <option value="">Select town</option>
+              <option value="">Select locality</option>
               {availableTownOptions.map((townOption) => (
                 <option key={townOption} value={townOption}>
                   {townOption}
@@ -777,7 +778,7 @@ export function AgentListingForm({
             <ErrorText fieldErrors={state.fieldErrors} field="town" />
           </label>
           <label className="space-y-1 text-sm">
-            <span className="font-medium">Area</span>
+            <span className="font-medium">Area / suburb / village</span>
             <input
               name="area"
               defaultValue={values.area}
@@ -969,48 +970,57 @@ export function AgentListingForm({
           </p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {imageItems.map((image, index) => (
-              <li key={image.id} className={`space-y-2 p-3 ${uiCardClass}`}>
-                <div className="relative h-36 overflow-hidden rounded-xl">
-                  <Image
-                    src={toDisplayImageUrl(image.url)}
-                    alt={`Listing photo ${index + 1}`}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                    className="object-cover"
-                  />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleMoveImage(index, -1)}
-                    disabled={index === 0 || activeImageId === image.id}
-                    className={uiButtonSecondaryClass}
-                  >
-                    Up
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleMoveImage(index, 1)}
-                    disabled={
-                      index === imageItems.length - 1 ||
-                      activeImageId === image.id
-                    }
-                    className={uiButtonSecondaryClass}
-                  >
-                    Down
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteImage(image.id)}
-                    disabled={activeImageId === image.id}
-                    className={uiButtonSecondaryClass}
-                  >
-                    {activeImageId === image.id ? "Deleting..." : "Delete"}
-                  </button>
-                </div>
-              </li>
-            ))}
+            {imageItems.map((image, index) => {
+              const imageSrc = toDisplayImageUrl(image.url);
+              const imageAlt = getVhembePropertyImageAlt(
+                imageSrc,
+                `Listing photo ${index + 1}`,
+              );
+
+              return (
+                <li key={image.id} className={`space-y-2 p-3 ${uiCardClass}`}>
+                  <div className="relative h-36 overflow-hidden rounded-xl">
+                    <Image
+                      src={imageSrc}
+                      alt={imageAlt}
+                      fill
+                      unoptimized={imageSrc.endsWith(".svg")}
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleMoveImage(index, -1)}
+                      disabled={index === 0 || activeImageId === image.id}
+                      className={uiButtonSecondaryClass}
+                    >
+                      Up
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMoveImage(index, 1)}
+                      disabled={
+                        index === imageItems.length - 1 ||
+                        activeImageId === image.id
+                      }
+                      className={uiButtonSecondaryClass}
+                    >
+                      Down
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteImage(image.id)}
+                      disabled={activeImageId === image.id}
+                      className={uiButtonSecondaryClass}
+                    >
+                      {activeImageId === image.id ? "Deleting..." : "Delete"}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

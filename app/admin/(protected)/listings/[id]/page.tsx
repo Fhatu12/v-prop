@@ -13,6 +13,7 @@ import {
 } from "@/components/ui";
 import { getAdminCsrfTokenFromCookie } from "@/lib/admin-auth-server";
 import { mapListingToAdminFormValues } from "@/lib/admin-listings";
+import { getVhembeLocationSelectorData } from "@/lib/listings";
 import { prisma } from "@/lib/prisma";
 
 type PageProps = {
@@ -27,6 +28,11 @@ export const metadata: Metadata = {
 export default async function AdminEditListingPage({ params }: PageProps) {
   const { id } = await params;
   const csrfToken = await getAdminCsrfTokenFromCookie();
+  const selectorData = await getVhembeLocationSelectorData().catch(() => ({
+    localMunicipalityOptions: [],
+    townOptionsByMunicipality: {},
+    subAreaOptionsByLocation: {},
+  }));
   const listing = await prisma.listing.findUnique({
     where: {
       id,
@@ -54,6 +60,9 @@ export default async function AdminEditListingPage({ params }: PageProps) {
         csrfToken={csrfToken}
         values={formValues}
         action={updateAdminListingAction}
+        localMunicipalityOptions={selectorData.localMunicipalityOptions}
+        townOptionsByMunicipality={selectorData.townOptionsByMunicipality}
+        subAreaOptionsByLocation={selectorData.subAreaOptionsByLocation}
       />
 
       <form

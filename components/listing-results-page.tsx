@@ -1,8 +1,8 @@
 import Link from "next/link";
+import { ListingFilterForm } from "@/components/listing-filter-form";
 import { ListingCard } from "@/components/listing-card";
 import { SectionCarousel } from "@/components/section-carousel";
 import {
-  uiButtonPrimaryClass,
   uiButtonSecondaryClass,
   uiCardClass,
   uiInputClass,
@@ -161,10 +161,63 @@ export async function ListingResultsPage({
   });
   const showSubAreaFilter =
     subAreaDirectory.length > 0 && !queryOptions.locationContext?.subArea;
+  const activeFilterCount = activeFilterLabels.length;
+  const sortSelectId = "listing-results-sort";
+
+  function renderSortHiddenFields() {
+    return (
+      <>
+        {filters.town && (
+          <input type="hidden" name="town" value={filters.town} />
+        )}
+        {filters.subArea && (
+          <input type="hidden" name="subArea" value={filters.subArea} />
+        )}
+        {filters.minPrice !== undefined && (
+          <input
+            type="hidden"
+            name="minPrice"
+            value={String(filters.minPrice)}
+          />
+        )}
+        {filters.maxPrice !== undefined && (
+          <input
+            type="hidden"
+            name="maxPrice"
+            value={String(filters.maxPrice)}
+          />
+        )}
+        {filters.bedrooms !== undefined && (
+          <input
+            type="hidden"
+            name="bedrooms"
+            value={String(filters.bedrooms)}
+          />
+        )}
+        {filters.propertyType && (
+          <input
+            type="hidden"
+            name="propertyType"
+            value={filters.propertyType}
+          />
+        )}
+        {filters.q && <input type="hidden" name="q" value={filters.q} />}
+        {filters.agentId && (
+          <input type="hidden" name="agentId" value={filters.agentId} />
+        )}
+        {getSearchValue(searchParams, "clearTown") === "1" && (
+          <input type="hidden" name="clearTown" value="1" />
+        )}
+      </>
+    );
+  }
 
   return (
     <main className="space-y-6">
       <section className={uiSectionCardClass}>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted-foreground)]">
+          Vhembe property search
+        </p>
         <h1 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
           {title}
         </h1>
@@ -176,236 +229,113 @@ export async function ListingResultsPage({
         <SectionCarousel images={carouselImages} />
       )}
 
-      <section className="grid gap-5 lg:grid-cols-[270px_1fr]">
-        <aside className={`h-fit p-5 lg:sticky lg:top-24 ${uiCardClass}`}>
-          <h2 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
-            Filters
-          </h2>
-          <form action={pathname} method="get" className="mt-4 space-y-4">
-            <label className="block space-y-1 text-sm">
-              <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
-                Keyword
-              </span>
-              <input
-                type="text"
-                name="q"
-                maxLength={120}
-                defaultValue={filters.q ?? ""}
-                placeholder="Title, description, address"
-                className={uiInputClass}
-              />
-            </label>
+      <section className="space-y-4 lg:hidden">
+        <details className={`overflow-hidden ${uiCardClass}`}>
+          <summary className="flex cursor-pointer items-center justify-between px-5 py-4 text-sm font-semibold text-[color:var(--foreground)]">
+            <span>Filters</span>
+            <span className="text-xs font-medium text-[color:var(--muted-foreground)]">
+              {activeFilterCount > 0
+                ? `${activeFilterCount} active`
+                : "Open panel"}
+            </span>
+          </summary>
+          <div className="border-t border-[color:var(--border)] px-5 py-5">
+            <ListingFilterForm
+              idPrefix="mobile-listing-filter"
+              pathname={pathname}
+              filters={filters}
+              townOptions={townOptions}
+              showSubAreaFilter={showSubAreaFilter}
+              subAreaDirectory={subAreaDirectory}
+              saleType={queryOptions.saleType}
+              townLockActive={townLockActive}
+              lockedTown={lockedTown}
+              clearTownHref={clearTownHref}
+              clearAgentHref={clearAgentHref}
+              clearTownRequested={
+                getSearchValue(searchParams, "clearTown") === "1"
+              }
+            />
+          </div>
+        </details>
+      </section>
 
-            {townLockActive ? (
-              <div className="space-y-2 rounded-md border border-[color:var(--border)] bg-[color:var(--muted)] p-3">
-                <p className="text-sm font-medium text-[color:var(--foreground)]">
-                  Town locked: {lockedTown}
-                </p>
-                <input type="hidden" name="town" value={lockedTown} />
-                <Link
-                  href={clearTownHref}
-                  className="text-xs font-medium text-[color:var(--primary)] underline"
-                >
-                  Clear town lock
-                </Link>
-              </div>
-            ) : (
-              <label className="block space-y-1 text-sm">
-                <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
-                  Town
-                </span>
-                <select
-                  name="town"
-                  defaultValue={filters.town ?? ""}
-                  className={uiInputClass}
-                >
-                  <option value="">All towns</option>
-                  {townOptions.map((town) => (
-                    <option key={town} value={town}>
-                      {town}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-
-            {showSubAreaFilter && (
-              <label className="block space-y-1 text-sm">
-                <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
-                  Sub-area
-                </span>
-                <select
-                  name="subArea"
-                  defaultValue={filters.subArea ?? ""}
-                  className={uiInputClass}
-                >
-                  <option value="">All sub-areas</option>
-                  {subAreaDirectory.map((subAreaEntry) => {
-                    const count =
-                      queryOptions.saleType === "FOR_SALE"
-                        ? subAreaEntry.forSaleCount
-                        : subAreaEntry.toRentCount;
-
-                    return (
-                      <option
-                        key={subAreaEntry.subAreaSlug}
-                        value={subAreaEntry.subArea}
-                      >
-                        {subAreaEntry.subArea} ({count})
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
-            )}
-
-            <div className="space-y-1">
-              <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
-                Price range (ZAR)
-              </span>
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="number"
-                  name="minPrice"
-                  min={0}
-                  defaultValue={filters.minPrice ?? ""}
-                  placeholder="Min"
-                  className={uiInputClass}
-                />
-                <input
-                  type="number"
-                  name="maxPrice"
-                  min={0}
-                  defaultValue={filters.maxPrice ?? ""}
-                  placeholder="Max"
-                  className={uiInputClass}
-                />
-              </div>
-            </div>
-
-            <label className="block space-y-1 text-sm">
-              <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
-                Bedrooms (minimum)
-              </span>
-              <input
-                type="number"
-                name="bedrooms"
-                min={0}
-                defaultValue={filters.bedrooms ?? ""}
-                className={uiInputClass}
-              />
-            </label>
-
-            <label className="block space-y-1 text-sm">
-              <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted-foreground)]">
-                Property type
-              </span>
-              <input
-                type="text"
-                name="propertyType"
-                defaultValue={filters.propertyType ?? ""}
-                className={uiInputClass}
-              />
-            </label>
-
-            <input type="hidden" name="sort" value={filters.sort} />
-            {filters.agentId && (
-              <input type="hidden" name="agentId" value={filters.agentId} />
-            )}
-            {getSearchValue(searchParams, "clearTown") === "1" && (
-              <input type="hidden" name="clearTown" value="1" />
-            )}
-
-            {filters.agentId && (
-              <div className="rounded-md border border-[color:var(--border)] bg-[color:var(--muted)] px-3 py-2 text-xs text-[color:var(--muted-foreground)]">
-                Agent filter is applied.{" "}
-                <Link href={clearAgentHref} className="font-medium underline">
-                  Clear
-                </Link>
-              </div>
-            )}
-
-            <div className="flex gap-2 pt-1">
-              <button type="submit" className={uiButtonPrimaryClass}>
-                Apply
-              </button>
-              <Link href={pathname} className={uiButtonSecondaryClass}>
-                Reset
-              </Link>
-            </div>
-          </form>
+      <section className="grid gap-5 lg:grid-cols-[290px_minmax(0,1fr)]">
+        <aside
+          className={`hidden h-fit p-5 lg:sticky lg:top-24 lg:block ${uiCardClass}`}
+        >
+          <div className="mb-4 space-y-1">
+            <h2 className="font-serif text-xl font-semibold text-[color:var(--foreground)]">
+              Refine search
+            </h2>
+            <p className="text-sm text-[color:var(--muted-foreground)]">
+              Keep filters focused on place, price, and practical fit.
+            </p>
+          </div>
+          <ListingFilterForm
+            idPrefix="desktop-listing-filter"
+            pathname={pathname}
+            filters={filters}
+            townOptions={townOptions}
+            showSubAreaFilter={showSubAreaFilter}
+            subAreaDirectory={subAreaDirectory}
+            saleType={queryOptions.saleType}
+            townLockActive={townLockActive}
+            lockedTown={lockedTown}
+            clearTownHref={clearTownHref}
+            clearAgentHref={clearAgentHref}
+            clearTownRequested={
+              getSearchValue(searchParams, "clearTown") === "1"
+            }
+          />
         </aside>
 
         <div className="space-y-4">
-          <section className={`p-5 ${uiCardClass}`}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm font-medium text-[color:var(--foreground)]">
-                {pagination.totalCount} listing
-                {pagination.totalCount === 1 ? "" : "s"} found
-              </p>
+          <section className={`space-y-4 p-5 ${uiCardClass}`}>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted-foreground)]">
+                  Results
+                </p>
+                <p className="text-sm font-medium text-[color:var(--foreground)]">
+                  Live listings across Limpopo / Vhembe
+                </p>
+                <p className="text-xs text-[color:var(--muted-foreground)]">
+                  v-property lists and forwards enquiries only. It does not act
+                  as the estate agent.
+                </p>
+              </div>
 
-              <form
-                action={pathname}
-                method="get"
-                className="flex flex-wrap items-center gap-2"
-              >
-                {filters.town && (
-                  <input type="hidden" name="town" value={filters.town} />
-                )}
-                {filters.subArea && (
-                  <input type="hidden" name="subArea" value={filters.subArea} />
-                )}
-                {filters.minPrice !== undefined && (
-                  <input
-                    type="hidden"
-                    name="minPrice"
-                    value={String(filters.minPrice)}
-                  />
-                )}
-                {filters.maxPrice !== undefined && (
-                  <input
-                    type="hidden"
-                    name="maxPrice"
-                    value={String(filters.maxPrice)}
-                  />
-                )}
-                {filters.bedrooms !== undefined && (
-                  <input
-                    type="hidden"
-                    name="bedrooms"
-                    value={String(filters.bedrooms)}
-                  />
-                )}
-                {filters.propertyType && (
-                  <input
-                    type="hidden"
-                    name="propertyType"
-                    value={filters.propertyType}
-                  />
-                )}
-                {filters.q && (
-                  <input type="hidden" name="q" value={filters.q} />
-                )}
-                {filters.agentId && (
-                  <input type="hidden" name="agentId" value={filters.agentId} />
-                )}
-                {getSearchValue(searchParams, "clearTown") === "1" && (
-                  <input type="hidden" name="clearTown" value="1" />
-                )}
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-[color:var(--foreground)]">
+                  {pagination.totalCount} listing
+                  {pagination.totalCount === 1 ? "" : "s"} found
+                </p>
 
-                <select
-                  name="sort"
-                  defaultValue={filters.sort}
-                  className={uiInputClass}
+                <form
+                  action={pathname}
+                  method="get"
+                  className="flex flex-wrap items-center gap-2"
                 >
-                  <option value="newest">Newest</option>
-                  <option value="priceAsc">Price: Low to High</option>
-                  <option value="priceDesc">Price: High to Low</option>
-                </select>
-                <button type="submit" className={uiButtonSecondaryClass}>
-                  Sort
-                </button>
-              </form>
+                  {renderSortHiddenFields()}
+                  <label htmlFor={sortSelectId} className="sr-only">
+                    Sort results
+                  </label>
+                  <select
+                    id={sortSelectId}
+                    name="sort"
+                    defaultValue={filters.sort}
+                    className={uiInputClass}
+                  >
+                    <option value="newest">Newest</option>
+                    <option value="priceAsc">Price: Low to High</option>
+                    <option value="priceDesc">Price: High to Low</option>
+                  </select>
+                  <button type="submit" className={uiButtonSecondaryClass}>
+                    Sort
+                  </button>
+                </form>
+              </div>
             </div>
             {listings.length > 0 ? (
               <p className="mt-2 text-xs text-[color:var(--muted-foreground)]">
@@ -441,7 +371,7 @@ export async function ListingResultsPage({
               </p>
             </section>
           ) : (
-            <section className="grid auto-rows-fr gap-5 md:grid-cols-2 xl:grid-cols-3">
+            <section className="grid auto-rows-fr gap-5 md:grid-cols-2 xl:grid-cols-2">
               {listings.map((listing) => (
                 <ListingCard key={listing.id} listing={listing} />
               ))}

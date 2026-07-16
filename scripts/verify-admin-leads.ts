@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, rm } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import {
   ActorType,
@@ -16,24 +15,14 @@ import { chromium, expect, type Locator, type Page } from "@playwright/test";
 const loadEnvFile = (
   process as NodeJS.Process & { loadEnvFile?: (path?: string) => void }
 ).loadEnvFile;
-const require = createRequire(import.meta.url);
-type SqliteDatabase = {
-  exec(sql: string): void;
-  close(): void;
-};
-const { DatabaseSync } = require("node:sqlite") as {
-  DatabaseSync: new (path: string) => SqliteDatabase;
-};
 
 if (existsSync(path.join(process.cwd(), ".env.local"))) {
   loadEnvFile?.(".env.local");
 }
 
 const defaultVerificationAdminPassword = "verify-admin-password";
-const defaultVerificationDatabaseUrl = "file:./verify-admin-leads.db";
 const defaultVerificationAdminCookieSigningKey =
   "verify-admin-cookie-signing-key";
-const usingEphemeralDatabase = !process.env.DATABASE_URL?.trim();
 
 if (!process.env.ADMIN_PASSWORD?.trim()) {
   process.env.ADMIN_PASSWORD = defaultVerificationAdminPassword;
@@ -44,8 +33,10 @@ if (!process.env.ADMIN_COOKIE_SIGNING_KEY?.trim()) {
     defaultVerificationAdminCookieSigningKey;
 }
 
-if (usingEphemeralDatabase) {
-  process.env.DATABASE_URL = defaultVerificationDatabaseUrl;
+if (!process.env.DATABASE_URL?.trim()) {
+  throw new Error(
+    "DATABASE_URL must point to a migrated local PostgreSQL database before running verify:admin-leads.",
+  );
 }
 
 const baseUrl = "http://127.0.0.1:3012";
@@ -53,6 +44,8 @@ const serverPort = 3012;
 const npmExe = process.platform === "win32" ? "npm.cmd" : "npm";
 const repoRoot = process.cwd();
 const adminPassword = process.env.ADMIN_PASSWORD?.trim() || "";
+const browserExecutablePath =
+  process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined;
 const verificationArtifactsDir = path.join(
   "coverage",
   "playwright",
@@ -171,103 +164,7 @@ async function startProductionServer() {
 }
 
 async function ensureVerificationDatabaseReady() {
-  if (!usingEphemeralDatabase) {
-    return;
-  }
-
-  const databasePath = path.join(repoRoot, "prisma", "verify-admin-leads.db");
-  const database = new DatabaseSync(databasePath);
-
-  try {
-    database.exec(`
-      PRAGMA foreign_keys = ON;
-
-      CREATE TABLE IF NOT EXISTS "Location" (
-        "id" TEXT NOT NULL PRIMARY KEY,
-        "province" TEXT NOT NULL,
-        "district" TEXT NOT NULL,
-        "localMunicipality" TEXT,
-        "town" TEXT NOT NULL,
-        "area" TEXT NOT NULL,
-        "subArea" TEXT,
-        "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-      );
-
-      CREATE TABLE IF NOT EXISTS "Agent" (
-        "id" TEXT NOT NULL PRIMARY KEY,
-        "name" TEXT NOT NULL,
-        "phone" TEXT NOT NULL,
-        "email" TEXT NOT NULL,
-        "agencyName" TEXT NOT NULL,
-        "avatarUrl" TEXT,
-        "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-      );
-
-      CREATE UNIQUE INDEX IF NOT EXISTS "Agent_email_key" ON "Agent"("email");
-
-      CREATE TABLE IF NOT EXISTS "Listing" (
-        "id" TEXT NOT NULL PRIMARY KEY,
-        "title" TEXT NOT NULL,
-        "description" TEXT NOT NULL,
-        "price" INTEGER NOT NULL,
-        "saleType" TEXT NOT NULL,
-        "category" TEXT NOT NULL,
-        "propertyType" TEXT NOT NULL,
-        "bedrooms" INTEGER,
-        "bathrooms" INTEGER,
-        "parking" INTEGER,
-        "erfSize" INTEGER,
-        "floorSize" INTEGER,
-        "addressText" TEXT NOT NULL,
-        "lat" REAL,
-        "lng" REAL,
-        "images" TEXT NOT NULL,
-        "featured" BOOLEAN NOT NULL DEFAULT false,
-        "publishedAt" DATETIME,
-        "status" TEXT NOT NULL DEFAULT 'ACTIVE',
-        "reviewNote" TEXT,
-        "reviewedAt" DATETIME,
-        "reviewedBy" TEXT,
-        "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        "updatedAt" DATETIME NOT NULL,
-        "locationId" TEXT NOT NULL,
-        "agentId" TEXT NOT NULL,
-        CONSTRAINT "Listing_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "Location" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-        CONSTRAINT "Listing_agentId_fkey" FOREIGN KEY ("agentId") REFERENCES "Agent" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
-      );
-
-      CREATE TABLE IF NOT EXISTS "Lead" (
-        "id" TEXT NOT NULL PRIMARY KEY,
-        "listingId" TEXT,
-        "name" TEXT NOT NULL,
-        "phone" TEXT NOT NULL,
-        "email" TEXT,
-        "message" TEXT NOT NULL,
-        "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        CONSTRAINT "Lead_listingId_fkey" FOREIGN KEY ("listingId") REFERENCES "Listing" ("id") ON DELETE SET NULL ON UPDATE CASCADE
-      );
-
-      CREATE TABLE IF NOT EXISTS "AuditLog" (
-        "id" TEXT NOT NULL PRIMARY KEY,
-        "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        "actorType" TEXT NOT NULL,
-        "actorId" TEXT,
-        "actorEmail" TEXT,
-        "action" TEXT NOT NULL,
-        "entityType" TEXT NOT NULL,
-        "entityId" TEXT,
-        "summary" TEXT NOT NULL,
-        "metadata" TEXT,
-        "ip" TEXT
-      );
-
-      CREATE INDEX IF NOT EXISTS "Lead_listingId_createdAt_idx" ON "Lead"("listingId", "createdAt");
-      CREATE INDEX IF NOT EXISTS "AuditLog_entityType_entityId_createdAt_idx" ON "AuditLog"("entityType", "entityId", "createdAt");
-      CREATE INDEX IF NOT EXISTS "AuditLog_action_createdAt_idx" ON "AuditLog"("action", "createdAt");
-    `);
-  } finally {
-    database.close();
-  }
+  await getPrismaClient().$queryRaw`SELECT 1`;
 }
 
 async function stopProductionServer(serverProcess: ChildProcess | null) {
@@ -582,7 +479,10 @@ async function main() {
     );
     await mkdir(artifactDir, { recursive: true });
 
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({
+      headless: true,
+      executablePath: browserExecutablePath,
+    });
     const context = await browser.newContext({
       viewport: { width: 1600, height: 1200 },
     });
@@ -669,14 +569,6 @@ async function main() {
     await stopProductionServer(serverProcess);
     if (prisma) {
       await prisma.$disconnect();
-    }
-    if (usingEphemeralDatabase) {
-      await rm(path.join(repoRoot, "prisma", "verify-admin-leads.db"), {
-        force: true,
-      });
-      await rm(path.join(repoRoot, "prisma", "verify-admin-leads.db-journal"), {
-        force: true,
-      });
     }
   }
 }

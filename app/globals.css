@@ -1,17 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f5f7f9;
-  --foreground: #17212b;
-  --muted: #f5f7f9;
-  --muted-foreground: #5a6876;
-  --card: #ffffff;
-  --card-foreground: #17212b;
-  --border: #d7dee5;
-  --ring: #1e3a8a;
-  --primary: #0b1f3a;
+  --background: #f7f3eb;
+  --foreground: #1c2a2e;
+  --muted: #efe8db;
+  --muted-foreground: #5f6b68;
+  --card: #fffdf8;
+  --card-foreground: #1c2a2e;
+  --border: #ddd3c4;
+  --ring: #2f6b53;
+  --primary: #22353c;
   --primary-foreground: #ffffff;
-  --accent: #16a34a;
+  --accent: #2f6b53;
   --accent-foreground: #ffffff;
   --danger: #b91c1c;
   --danger-foreground: #ffffff;
@@ -23,7 +23,9 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--background);
+  background:
+    radial-gradient(circle at top, rgba(232, 222, 204, 0.7), transparent 34%),
+    linear-gradient(180deg, #fbf8f1 0%, var(--background) 22%, #f4efe6 100%);
   color: var(--foreground);
   font-family:
     var(--font-inter), "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
@@ -45,6 +47,14 @@ a {
 
 a:hover {
   color: var(--link-hover);
+}
+
+summary {
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
 }
 
 ::selection {

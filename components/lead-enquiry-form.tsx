@@ -1,7 +1,7 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   uiButtonPrimaryClass,
   uiCardClass,
@@ -15,6 +15,7 @@ type LeadEnquiryFormProps = {
   intro?: string;
   submitLabel?: string;
   successMessage?: string;
+  surface?: "card" | "plain";
 };
 
 export function LeadEnquiryForm({
@@ -23,15 +24,22 @@ export function LeadEnquiryForm({
   intro,
   submitLabel = "Send enquiry",
   successMessage = "Enquiry sent successfully.",
+  surface = "card",
 }: LeadEnquiryFormProps) {
   const [status, setStatus] = useState<
     "idle" | "loading" | "success" | "error"
   >("idle");
   const [errorMessage, setErrorMessage] = useState("");
+  const isSubmittingRef = useRef(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
+    if (isSubmittingRef.current) {
+      return;
+    }
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
 
     const payload = {
       listingId: listingId || undefined,
@@ -51,6 +59,7 @@ export function LeadEnquiryForm({
           : "",
     };
 
+    isSubmittingRef.current = true;
     setStatus("loading");
     setErrorMessage("");
 
@@ -84,7 +93,7 @@ export function LeadEnquiryForm({
 
       const data = (await response.json()) as { ok?: boolean; error?: string };
       if (data.ok) {
-        event.currentTarget.reset();
+        form.reset();
         setStatus("success");
         return;
       }
@@ -94,13 +103,17 @@ export function LeadEnquiryForm({
     } catch {
       setStatus("error");
       setErrorMessage("Unable to submit enquiry right now.");
+    } finally {
+      isSubmittingRef.current = false;
     }
   }
 
   return (
     <form
       onSubmit={onSubmit}
-      className={`relative space-y-3 p-5 ${uiCardClass}`}
+      className={`relative space-y-4 ${
+        surface === "card" ? `p-5 ${uiCardClass}` : ""
+      }`}
     >
       <h2 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
         {title}
@@ -165,7 +178,7 @@ export function LeadEnquiryForm({
       </div>
 
       {status === "success" && (
-        <p className="text-sm text-[color:var(--accent-foreground)]">
+        <p className="text-sm font-medium text-[color:var(--accent)]">
           {successMessage}
         </p>
       )}

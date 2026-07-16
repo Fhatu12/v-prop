@@ -24,6 +24,10 @@ function clampIndex(index: number, maxIndex: number): number {
   return index;
 }
 
+function isSvgImage(src: string): boolean {
+  return src.endsWith(".svg");
+}
+
 export function ListingGallery({
   images,
   initialIndex = 0,
@@ -52,7 +56,7 @@ export function ListingGallery({
   }
 
   return (
-    <section className="space-y-3">
+    <section className="min-w-0 space-y-3">
       <div
         className={`relative h-72 overflow-hidden sm:h-[420px] ${uiCardClass}`}
       >
@@ -60,6 +64,7 @@ export function ListingGallery({
           src={activeImage.src}
           alt={activeImage.alt}
           fill
+          unoptimized={isSvgImage(activeImage.src)}
           sizes="100vw"
           className="object-cover"
         />
@@ -90,7 +95,7 @@ export function ListingGallery({
       </div>
 
       {images.length > 1 && (
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+        <div className="grid min-w-0 grid-cols-3 gap-2 sm:grid-cols-7">
           {images.map((image, index) => {
             const isActive = index === activeIndex;
             return (
@@ -98,8 +103,9 @@ export function ListingGallery({
                 key={`${image.src}-${index}`}
                 type="button"
                 aria-current={isActive ? "true" : undefined}
+                aria-label={`Show photo ${index + 1} of ${images.length}`}
                 onClick={() => setActiveIndex(index)}
-                className={`relative h-20 overflow-hidden rounded-md transition focus-visible:outline-none ${
+                className={`relative h-20 overflow-hidden rounded-md transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[color:var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--background)] ${
                   isActive
                     ? "ring-2 ring-[color:var(--ring)]"
                     : "border border-[color:var(--border)] opacity-90 hover:brightness-95"
@@ -109,6 +115,7 @@ export function ListingGallery({
                   src={image.src}
                   alt={image.alt}
                   fill
+                  unoptimized={isSvgImage(image.src)}
                   sizes="200px"
                   className="object-cover"
                 />

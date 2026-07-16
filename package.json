@@ -11,10 +11,23 @@
     "format": "prettier --write .",
     "screenshots:guide": "tsx scripts/screenshots.ts",
     "verify:admin-leads": "tsx scripts/verify-admin-leads.ts",
+    "verify:lead-enquiry-form": "tsx scripts/verify-lead-enquiry-form.ts",
+    "verify:listing-images": "tsx scripts/verify-listing-images.ts",
+    "verify:search-control-labels": "tsx scripts/verify-search-control-labels.ts",
+    "verify:vhembe-locations": "tsx scripts/verify-vhembe-location-hierarchy.ts",
     "sellers-guide:pdf": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-python.ps1 scripts/exportSellersGuidePdf.py",
+    "db:postgres:up": "docker compose -f compose.postgres.yml --env-file .env.postgres.local up -d",
+    "db:postgres:down": "docker compose -f compose.postgres.yml --env-file .env.postgres.local down",
+    "db:postgres:reset": "docker compose -f compose.postgres.yml --env-file .env.postgres.local down -v && docker compose -f compose.postgres.yml --env-file .env.postgres.local up -d",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev --name init",
-    "prisma:seed": "prisma db seed"
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:preview-refresh:apply": "tsx scripts/prisma-preview-refresh.ts --apply",
+    "prisma:preview-refresh:dry-run": "tsx scripts/prisma-preview-refresh.ts",
+    "prisma:preview-refresh:inspect": "tsx scripts/inspect-preview-refresh.ts",
+    "prisma:validate": "prisma validate",
+    "prisma:seed": "prisma db seed",
+    "test:preview-refresh": "tsx scripts/test-preview-refresh.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.16.0",
@@ -37,8 +50,5 @@
     "tailwindcss": "^4",
     "tsx": "^4.21.0",
     "typescript": "^5"
-  },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
   }
 }

@@ -61,6 +61,12 @@ const fallbackMunicipalities: MunicipalityDirectoryItem[] = [
     listingCount: 0,
     townCount: 0,
   },
+  {
+    localMunicipality: "Musina",
+    localMunicipalitySlug: toSlug("Musina"),
+    listingCount: 0,
+    townCount: 0,
+  },
 ];
 
 export default async function HomePage() {
@@ -84,23 +90,23 @@ export default async function HomePage() {
   try {
     const [townOptions, townRoutes, municipalityDirectory, featured] =
       await Promise.all([
-      getTownOptions(),
-      getTownRouteMap(),
-      getVhembeLocalMunicipalityDirectory(),
-      prisma.listing.findMany({
-        where: buildPublicLiveListingWhere({
-          featured: true,
+        getTownOptions(),
+        getTownRouteMap(),
+        getVhembeLocalMunicipalityDirectory(),
+        prisma.listing.findMany({
+          where: buildPublicLiveListingWhere({
+            featured: true,
+          }),
+          include: {
+            location: true,
+            agent: true,
+          },
+          orderBy: {
+            publishedAt: "desc",
+          },
+          take: 6,
         }),
-        include: {
-          location: true,
-          agent: true,
-        },
-        orderBy: {
-          publishedAt: "desc",
-        },
-        take: 6,
-      }),
-    ]);
+      ]);
 
     if (townOptions.length > 0) {
       towns = townOptions;
@@ -119,14 +125,12 @@ export default async function HomePage() {
     // If the database is not ready yet, keep rendering with fallback content.
   }
 
-  const curatedMunicipalities = municipalities.slice(0, 3);
+  const curatedMunicipalities = municipalities.slice(0, 4);
   const curatedTowns = towns.slice(0, 6);
 
   return (
     <main className="space-y-8">
-      <section
-        className={`relative min-h-[280px] overflow-hidden sm:min-h-[320px] ${uiSectionCardClass}`}
-      >
+      <section className={`relative overflow-hidden p-0 ${uiCardClass}`}>
         <Image
           src={heroRuralSettlementImage}
           alt="Rural settlement and landscape in Vhembe"
@@ -136,55 +140,114 @@ export default async function HomePage() {
           className="object-cover"
         />
         <div
-          className="absolute inset-0 bg-[color:var(--foreground)]/50"
+          className="absolute inset-0 bg-[color:var(--foreground)]/45"
           aria-hidden="true"
         />
-        <div className="relative z-10 max-w-3xl py-6 sm:py-10">
-          <p className="text-sm font-semibold uppercase tracking-wide text-[color:var(--primary-foreground)]">
-            Property portal for Limpopo / Vhembe
-          </p>
-          <h1 className="font-serif mt-2 text-4xl font-semibold tracking-tight text-[color:var(--primary-foreground)] sm:text-5xl">
-            Browse local property listings in Limpopo/Vhembe
-          </h1>
-          <p className="mt-3 max-w-3xl text-base leading-relaxed text-[color:var(--primary-foreground)]">
-            v-property helps users discover listings and forward enquiries to
-            the relevant listing practitioner or responsible contact.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Link href="/for-sale" className={uiButtonPrimaryClass}>
-              Browse listings
-            </Link>
-            <Link href="/how-it-works" className={uiButtonSecondaryClass}>
-              How it works
-            </Link>
+        <div className="relative z-10 grid gap-4 p-4 sm:gap-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-end lg:p-10">
+          <div className="max-w-3xl sm:py-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--primary-foreground)]/90 sm:text-sm">
+              Property portal for Limpopo / Vhembe
+            </p>
+            <h1 className="font-serif mt-2 max-w-2xl text-2xl font-semibold tracking-tight text-[color:var(--primary-foreground)] sm:mt-3 sm:text-5xl">
+              Find property across Vhembe, without the national portal noise.
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[color:var(--primary-foreground)]/92 sm:mt-4 sm:text-base">
+              Search local property listings, explore familiar towns, and send
+              enquiries through a calmer Limpopo-first marketplace.
+            </p>
+            <div className="mt-3 hidden flex-wrap gap-2 text-xs font-medium text-[color:var(--primary-foreground)] sm:mt-5 sm:flex">
+              <span className="rounded-full border border-white/35 bg-white/10 px-3 py-1.5">
+                Limpopo / Vhembe only
+              </span>
+              <span className="rounded-full border border-white/35 bg-white/10 px-3 py-1.5">
+                Freshness checked
+              </span>
+              <span className="hidden rounded-full border border-white/35 bg-white/10 px-3 py-1.5 sm:inline-flex">
+                Enquiries forwarded to the relevant practitioner
+              </span>
+            </div>
           </div>
-          <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium text-[color:var(--primary-foreground)]/90">
-            <span className="rounded-full border border-white/40 bg-white/10 px-3 py-1">
-              Limpopo
-            </span>
-            <span className="rounded-full border border-white/40 bg-white/10 px-3 py-1">
-              Vhembe
-            </span>
-            <span className="rounded-full border border-white/40 bg-white/10 px-3 py-1">
-              Local Municipality
-            </span>
-            <span className="rounded-full border border-white/40 bg-white/10 px-3 py-1">
-              Town
-            </span>
-            <span className="rounded-full border border-white/40 bg-white/10 px-3 py-1">
-              Sub-area
-            </span>
+          <div className="lg:justify-self-end lg:self-center lg:w-full">
+            <SearchForm
+              towns={towns}
+              townRouteMap={townRouteMap}
+              variant="hero"
+            />
           </div>
         </div>
       </section>
 
-      <SearchForm towns={towns} townRouteMap={townRouteMap} />
+      <section className="space-y-4">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted-foreground)]">
+            Start with intent
+          </p>
+          <h2 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
+            Choose a clear route into the marketplace
+          </h2>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <article className={`space-y-4 ${uiSectionCardClass}`}>
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--muted-foreground)]">
+                Buy
+              </p>
+              <h3 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
+                Homes, land, and local opportunity
+              </h3>
+              <p className="text-sm leading-relaxed text-[color:var(--muted-foreground)]">
+                Search property for sale across Vhembe with familiar place-led
+                browsing and direct listing detail access.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/for-sale" className={uiButtonPrimaryClass}>
+                Browse homes for sale
+              </Link>
+              <Link
+                href="/areas/limpopo/vhembe"
+                className={uiButtonSecondaryClass}
+              >
+                Explore local areas
+              </Link>
+            </div>
+          </article>
+
+          <article className={`space-y-4 ${uiSectionCardClass}`}>
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--muted-foreground)]">
+                Rent
+              </p>
+              <h3 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
+                Practical rental search with direct enquiry paths
+              </h3>
+              <p className="text-sm leading-relaxed text-[color:var(--muted-foreground)]">
+                Move quickly from town search to listing comparison, then send
+                an enquiry to the relevant listing practitioner.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/to-rent" className={uiButtonPrimaryClass}>
+                Browse rentals
+              </Link>
+              <Link href="/estate-agents" className={uiButtonSecondaryClass}>
+                View verified practitioners
+              </Link>
+            </div>
+          </article>
+        </div>
+      </section>
 
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
-            Explore Vhembe quickly
-          </h2>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted-foreground)]">
+              Area discovery
+            </p>
+            <h2 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
+              Explore Vhembe through local places
+            </h2>
+          </div>
           <Link
             href="/areas/limpopo/vhembe"
             className="text-sm font-medium text-[var(--brand)]"
@@ -192,49 +255,21 @@ export default async function HomePage() {
             Full area directory
           </Link>
         </div>
-        <div className="grid gap-4 lg:grid-cols-3">
-          <article className={`space-y-3 ${uiSectionCardClass}`}>
-            <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
-              Browse by goal
-            </h3>
-            <p className="text-sm text-[color:var(--muted-foreground)]">
-              Jump straight to the route that matches your intent.
-            </p>
-            <div className="flex flex-col gap-2 text-sm">
-              <Link href="/for-sale" className="font-medium text-[var(--brand)]">
-                Buy homes and land
-              </Link>
-              <Link href="/to-rent" className="font-medium text-[var(--brand)]">
-                Rent homes and apartments
-              </Link>
-              <Link
-                href="/commercial/for-sale"
-                className="font-medium text-[var(--brand)]"
-              >
-                Commercial property
-              </Link>
-              <Link
-                href="/estate-agents"
-                className="font-medium text-[var(--brand)]"
-              >
-                Verified practitioners
-              </Link>
-            </div>
-          </article>
-
-          <article className={`space-y-3 ${uiSectionCardClass}`}>
+        <div className="grid gap-4 lg:grid-cols-[0.95fr_1.05fr]">
+          <article className={`space-y-4 ${uiSectionCardClass}`}>
             <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
               Municipality overview
             </h3>
             <p className="text-sm text-[color:var(--muted-foreground)]">
-              Start at municipality level, then drill down into towns.
+              Start wide, then drill down into towns and sub-areas with a clean
+              local browse path.
             </p>
             <div className="space-y-2">
               {curatedMunicipalities.map((entry) => (
                 <Link
                   key={entry.localMunicipalitySlug}
                   href={`/areas/limpopo/vhembe/${entry.localMunicipalitySlug}`}
-                  className="flex items-center justify-between rounded-xl border border-[color:var(--border)] bg-[color:var(--muted)] px-3 py-2 text-sm transition hover:border-[color:var(--accent)]"
+                  className="flex items-center justify-between rounded-2xl border border-[color:var(--border)] bg-[color:var(--muted)] px-4 py-3 text-sm transition hover:border-[color:var(--accent)]"
                 >
                   <span className="font-medium text-[color:var(--foreground)]">
                     {entry.localMunicipality}
@@ -247,14 +282,15 @@ export default async function HomePage() {
             </div>
           </article>
 
-          <article className={`space-y-3 ${uiSectionCardClass}`}>
+          <article className={`space-y-4 ${uiSectionCardClass}`}>
             <h3 className="font-serif text-lg font-semibold text-[color:var(--foreground)]">
-              Town shortcuts
+              Town drilldown
             </h3>
             <p className="text-sm text-[color:var(--muted-foreground)]">
-              Use quick links for common buy/rent searches by town.
+              Browse a short, curated set of familiar towns instead of a portal
+              directory wall.
             </p>
-            <div className="space-y-2">
+            <div className="grid gap-3 sm:grid-cols-2">
               {curatedTowns.map((town) => {
                 const routeEntry = townRouteMap[town];
                 const areaHref = routeEntry?.localMunicipalitySlug
@@ -270,13 +306,16 @@ export default async function HomePage() {
                 return (
                   <div
                     key={town}
-                    className="rounded-xl border border-[color:var(--border)] bg-[color:var(--muted)] px-3 py-2"
+                    className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--muted)] px-4 py-3"
                   >
-                    <p className="text-sm font-medium text-[color:var(--foreground)]">
+                    <p className="text-base font-medium text-[color:var(--foreground)]">
                       {town}
                     </p>
-                    <div className="mt-1 flex flex-wrap gap-2 text-xs">
-                      <Link href={buyHref} className="font-medium text-[var(--brand)]">
+                    <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                      <Link
+                        href={buyHref}
+                        className="font-medium text-[var(--brand)]"
+                      >
                         Buy
                       </Link>
                       <Link
@@ -302,9 +341,14 @@ export default async function HomePage() {
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
-            Featured in Vhembe
-          </h2>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted-foreground)]">
+              Featured
+            </p>
+            <h2 className="font-serif text-2xl font-semibold text-[color:var(--foreground)]">
+              Featured in Vhembe
+            </h2>
+          </div>
           <Link
             href="/for-sale"
             className="text-sm font-medium text-[var(--brand)]"
@@ -321,10 +365,43 @@ export default async function HomePage() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {featuredListings.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} />
+              <ListingCard
+                key={listing.id}
+                listing={listing}
+                variant="featured"
+              />
             ))}
           </div>
         )}
+      </section>
+
+      <section
+        className={`grid gap-3 px-5 py-4 text-sm sm:grid-cols-3 ${uiCardClass}`}
+      >
+        <div>
+          <p className="font-semibold text-[color:var(--foreground)]">
+            Limpopo / Vhembe only
+          </p>
+          <p className="text-[color:var(--muted-foreground)]">
+            A tighter local scope keeps browsing calmer and more relevant.
+          </p>
+        </div>
+        <div>
+          <p className="font-semibold text-[color:var(--foreground)]">
+            Freshness checked
+          </p>
+          <p className="text-[color:var(--muted-foreground)]">
+            Live listings surface existing freshness cues before users enquire.
+          </p>
+        </div>
+        <div>
+          <p className="font-semibold text-[color:var(--foreground)]">
+            Portal-only enquiry flow
+          </p>
+          <p className="text-[color:var(--muted-foreground)]">
+            v-property forwards enquiries and does not negotiate transactions.
+          </p>
+        </div>
       </section>
     </main>
   );

@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -43,6 +43,30 @@ enum SubscriptionStatus {
   TRIALING
 }
 
+enum LocationType {
+  PROVINCE
+  DISTRICT_MUNICIPALITY
+  LOCAL_MUNICIPALITY
+  MARKET_REGION
+  MARKET_NODE
+  FORMAL_TOWN
+  TOWNSHIP
+  SUBURB
+  VILLAGE
+  FARM_AREA
+  TOURISM_NODE
+  BORDER_NODE
+  INDUSTRIAL_NODE
+  LOCALITY
+  SUB_AREA
+}
+
+enum LocationScope {
+  STATUTORY
+  PRODUCT_DEFINED
+  HISTORICAL_CONTEXT
+}
+
 model Location {
   id        String    @id @default(cuid())
   province  String
@@ -51,12 +75,45 @@ model Location {
   town      String
   area      String
   subArea   String?
+  locationType LocationType @default(LOCALITY)
+  locationScope LocationScope @default(PRODUCT_DEFINED)
+  canonicalName String?
+  canonicalSlug String?
+  parentId  String?
+  municipalityCode String?
+  districtCode String?
+  sourceLabel String?
+  deferredReason String?
+  legacySlugs Json?
+  isCanonical Boolean @default(false)
+  isSelectable Boolean @default(true)
+  isBrowseLanding Boolean @default(true)
   createdAt DateTime  @default(now())
   listings  Listing[]
+  parent    Location? @relation("LocationHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Location[] @relation("LocationHierarchy")
+  aliases   LocationAlias[]
 
   @@index([province, district, town])
   @@index([town, area])
   @@index([province, district, localMunicipality, town])
+  @@index([canonicalSlug])
+  @@index([locationType, isSelectable])
+  @@index([parentId])
+}
+
+model LocationAlias {
+  id        String   @id @default(cuid())
+  locationId String
+  name      String
+  slug      String
+  kind      String
+  createdAt DateTime @default(now())
+  location  Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([locationId, slug, kind])
+  @@index([slug, kind])
+  @@index([locationId])
 }
 
 model Agent {
